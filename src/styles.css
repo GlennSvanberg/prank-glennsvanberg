@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans:
+    'Segoe UI', 'Avenir Next', 'Helvetica Neue', ui-sans-serif, system-ui,
+    sans-serif;
+  --color-ink: #14120e;
+  --color-ink-2: #1e1b16;
+  --color-line: #3a342c;
+  --color-paper: #f4efe6;
+  --color-muted: #b7ab9a;
+  --color-amber: #ffb020;
+  --color-coral: #ff5c39;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+}
+
+body.prank-live {
+  overflow: hidden;
+  background: #000;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+@keyframes win-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.win-dot {
+  animation: win-dot 1.15s infinite ease-in-out;
+}
+
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.typing-dot {
+  animation: typing-dot 1s infinite ease-in-out;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-in {
+  animation: rise-in 0.45s ease both;
+}
