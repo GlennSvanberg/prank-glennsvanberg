@@ -9,7 +9,7 @@ import type { RemoteAction } from '../remote/types'
 
 export type PrankRoute =
   | '/skarmdump'
-  | '/chatt'
+  | '/teams'
   | '/uppdatering'
   | '/stang'
   | '/hejaklacken'
@@ -25,7 +25,7 @@ export type PrankDefinition = {
 
 /** Home page order. Cards only show the short name. */
 export const pranks: PrankDefinition[] = [
-  { id: 'chatt', to: '/chatt', name: 'Chatt', category: 'Chatt', remote: chatRemoteActions },
+  { id: 'teams', to: '/teams', name: 'Teams', category: 'Teams', remote: chatRemoteActions },
   {
     id: 'skarmdump',
     to: '/skarmdump',
@@ -50,4 +50,4 @@ export const pranks: PrankDefinition[] = [
   },
 ]
 
-export const prankCategories = ['Chatt', 'Skärm', 'Rummet'] as const
+export const prankCategories = ['Teams', 'Skärm', 'Rummet'] as const

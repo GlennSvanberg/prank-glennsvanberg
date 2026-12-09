@@ -14,6 +14,7 @@ import { Route as ChattRouteImport } from './routes/chatt'
 import { Route as HejaklackenRouteImport } from './routes/hejaklacken'
 import { Route as SkarmdumpRouteImport } from './routes/skarmdump'
 import { Route as StangRouteImport } from './routes/stang'
+import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as UppdateringRouteImport } from './routes/uppdatering'
 import { Route as RemoteIdRouteImport } from './routes/remote.$id'
 
@@ -42,6 +43,11 @@ const StangRoute = StangRouteImport.update({
   path: '/stang',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamsRoute = TeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UppdateringRoute = UppdateringRouteImport.update({
   id: '/uppdatering',
   path: '/uppdatering',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/hejaklacken': typeof HejaklackenRoute
   '/skarmdump': typeof SkarmdumpRoute
   '/stang': typeof StangRoute
+  '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
   '/remote/$id': typeof RemoteIdRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/hejaklacken': typeof HejaklackenRoute
   '/skarmdump': typeof SkarmdumpRoute
   '/stang': typeof StangRoute
+  '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
   '/remote/$id': typeof RemoteIdRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/hejaklacken': typeof HejaklackenRoute
   '/skarmdump': typeof SkarmdumpRoute
   '/stang': typeof StangRoute
+  '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
   '/remote/$id': typeof RemoteIdRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/hejaklacken'
     | '/skarmdump'
     | '/stang'
+    | '/teams'
     | '/uppdatering'
     | '/remote/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/hejaklacken'
     | '/skarmdump'
     | '/stang'
+    | '/teams'
     | '/uppdatering'
     | '/remote/$id'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/hejaklacken'
     | '/skarmdump'
     | '/stang'
+    | '/teams'
     | '/uppdatering'
     | '/remote/$id'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   HejaklackenRoute: typeof HejaklackenRoute
   SkarmdumpRoute: typeof SkarmdumpRoute
   StangRoute: typeof StangRoute
+  TeamsRoute: typeof TeamsRoute
   UppdateringRoute: typeof UppdateringRoute
   RemoteIdRoute: typeof RemoteIdRoute
 }
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StangRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/teams': {
+      id: '/teams'
+      path: '/teams'
+      fullPath: '/teams'
+      preLoaderRoute: typeof TeamsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/uppdatering': {
       id: '/uppdatering'
       path: '/uppdatering'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   HejaklackenRoute: HejaklackenRoute,
   SkarmdumpRoute: SkarmdumpRoute,
   StangRoute: StangRoute,
+  TeamsRoute: TeamsRoute,
   UppdateringRoute: UppdateringRoute,
   RemoteIdRoute: RemoteIdRoute,
 }

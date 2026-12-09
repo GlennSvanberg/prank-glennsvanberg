@@ -48,6 +48,7 @@ export const pipActions: RemoteAction[] = [
 export const chatRemoteActions: RemoteAction[] = [
   { id: 'next', label: 'Nästa meddelande', mode: foreground },
   { id: 'custom', label: 'Eget meddelande', input: 'text', mode: foreground },
+  { id: 'history', label: 'Lägg i historiken', input: 'text', mode: foreground },
   { id: 'typing', label: 'Skriver…', input: 'toggle', mode: foreground },
 ]
 

@@ -8,11 +8,10 @@ import { subscribeCommands } from '../../remote/bus'
 import { useRemoteHost } from '../../remote/useRemote'
 import { playNotify } from '../audio'
 import { PrankChrome, SetupFrame, usePrankSession } from '../session'
+import { formatHistory, parseHistory } from './history'
 import { loadChatScripts } from './loadScripts'
 import { pickReply } from './replies'
-import type { ChatLine } from './types'
-
-type Bubble = { id: number; from: 'them' | 'me'; text: string; time: string }
+import type { ChatLine, ShownMessage } from './types'
 
 const scripts = loadChatScripts()
 
@@ -20,36 +19,52 @@ function clock(date = new Date()) {
   return date.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
 }
 
+function todayKey(date = new Date()) {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function typingDuration(text: string) {
+  if (text.length < 28) return 600 + Math.random() * 700
+  return 1000 + Math.random() * 1500
+}
+
 export function ChatPrank() {
   const session = usePrankSession()
   const remote = useRemoteHost({
-    prank: 'chatt',
-    name: 'Chatt',
+    prank: 'teams',
+    name: 'Teams',
     actions: chatRemoteActions,
     onExit: session.exit,
   })
   const first = scripts[0]
   const [scriptId, setScriptId] = useState(first.id)
   const [sender, setSender] = useState(first.sender)
-  const [title, setTitle] = useState(first.title ?? 'Tillgänglig')
-  const [draft, setDraft] = useState(first.lines.map((line) => line.text).join('\n'))
-
-  const lines: ChatLine[] = draft
-    .split('\n')
-    .map((text) => text.trim())
-    .filter(Boolean)
-    .map((text) => ({ text }))
+  const [draft, setDraft] = useState(first.messages.map((line) => line.text).join('\n'))
+  const [historyDraft, setHistoryDraft] = useState(formatHistory(first.history ?? []))
+  const selected = scripts.find((script) => script.id === scriptId) ?? first
+  const name = sender.trim() || selected.sender
+  const lines: ChatLine[] = draft.trim()
+    ? draft
+        .split('\n')
+        .map((text) => text.trim())
+        .filter(Boolean)
+        .map((text) => ({ text }))
+    : selected.messages
+  const historyText = historyDraft.trim()
+    ? historyDraft
+    : formatHistory(selected.history ?? [])
 
   return (
     <>
       <RemoteEffects live={session.phase === 'live'} />
       {session.phase === 'setup' ? (
         <SetupFrame
-          kicker="Chatt"
+          kicker="Teams"
           title="Ett fönster som bara pratar"
-          lede="Ett ensamt chattfönster. Första rörelsen efter Start sätter igång meddelandena."
-          canStart={lines.length > 0 && sender.trim().length > 0}
-          disabledReason="Skriv ett namn och minst en rad."
+          lede="Ett utbrutet Teams-fönster. Historiken och manuset är redan ifyllda. Starta räcker. Bara namnet behöver ändras om du vill."
+          canStart
           onStart={session.start}
         >
           <label className="grid gap-2 text-sm">
@@ -69,8 +84,8 @@ export function ChatPrank() {
                 onClick={() => {
                   setScriptId(script.id)
                   setSender(script.sender)
-                  setTitle(script.title ?? 'Tillgänglig')
-                  setDraft(script.lines.map((line) => line.text).join('\n'))
+                  setDraft(script.messages.map((line) => line.text).join('\n'))
+                  setHistoryDraft(formatHistory(script.history ?? []))
                 }}
               >
                 {script.sender}
@@ -78,15 +93,25 @@ export function ChatPrank() {
             ))}
           </div>
           <label className="grid gap-2 text-sm">
-            Manus, en rad per meddelande
+            Tidigare konversation
+            <textarea
+              value={historyDraft}
+              rows={6}
+              className="rounded-xl border border-line bg-ink px-3 py-2"
+              onChange={(event) => setHistoryDraft(event.target.value)}
+            />
+          </label>
+          <p className="text-xs text-muted">
+            Förifylld från manuset. En rad per meddelande. Börja med &gt; för kollegans egna.
+            Tid i hakparentes, till exempel [igår 16:42]. Tömmer du fältet används manusets historik.
+          </p>
+          <label className="grid gap-2 text-sm">
+            Nya meddelanden, en rad per meddelande
             <textarea
               value={draft}
               rows={8}
               className="rounded-xl border border-line bg-ink px-3 py-2"
-              onChange={(event) => {
-                setScriptId('egen')
-                setDraft(event.target.value)
-              }}
+              onChange={(event) => setDraft(event.target.value)}
             />
           </label>
           <RemoteOffer
@@ -100,42 +125,56 @@ export function ChatPrank() {
           <RemoteExtras />
         </SetupFrame>
       ) : (
-        <ChatStage sender={sender} title={title} lines={lines} />
+        <ChatStage sender={name} lines={lines} historyText={historyText} />
       )}
       <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
     </>
   )
 }
 
-function ChatStage(props: { sender: string; title: string; lines: ChatLine[] }) {
-  const [messages, setMessages] = useState<Bubble[]>([])
+function ChatStage(props: { sender: string; lines: ChatLine[]; historyText: string }) {
+  const [messages, setMessages] = useState<ShownMessage[]>(() => parseHistory(props.historyText))
   const [typing, setTyping] = useState(false)
-  const [armed, setArmed] = useState(true)
   const [reply, setReply] = useState('')
   const index = useRef(0)
   const timer = useRef(0)
   const lastReply = useRef<string | null>(null)
   const forced = useRef(false)
   const scroller = useRef<HTMLDivElement | null>(null)
+  const nextId = useRef(1)
 
-  function push(text: string, from: 'them' | 'me') {
-    setMessages((current) => [...current, { id: Date.now() + current.length, from, text, time: clock() }])
-    if (from === 'them') playNotify()
+  function push(text: string, from: 'them' | 'me', historic = false) {
+    const now = new Date()
+    setMessages((current) => [
+      ...current,
+      {
+        id: historic ? `r-${nextId.current++}` : `m-${nextId.current++}`,
+        from,
+        text,
+        time: clock(now),
+        dayKey: todayKey(now),
+        dayLabel: 'Idag',
+      },
+    ])
+    if (from === 'them' && !historic) playNotify()
   }
 
   function clearTimer() {
     window.clearTimeout(timer.current)
   }
 
-  function schedule(delay?: number) {
+  function schedule(first = false) {
     clearTimer()
     if (index.current >= props.lines.length) return
     const line = props.lines[index.current]
-    const wait = delay ?? line.delayMs ?? 4000 + Math.random() * 6000
+    const typeFor = typingDuration(line.text)
+    let wait: number
+    if (line.delayMs !== undefined) wait = line.delayMs
+    else if (first) wait = Math.max(200, 1000 + Math.random() * 1000 - typeFor)
+    else wait = 2000 + Math.random() * 3000
     timer.current = window.setTimeout(() => {
       if (forced.current) return
       setTyping(true)
-      const typeFor = 2000 + Math.random() * 3000
       timer.current = window.setTimeout(() => {
         setTyping(false)
         if (index.current >= props.lines.length) return
@@ -151,8 +190,7 @@ function ChatStage(props: { sender: string; title: string; lines: ChatLine[] }) 
     const started = performance.now()
     const begin = () => {
       if (performance.now() - started < 800) return
-      setArmed(false)
-      schedule()
+      schedule(true)
       window.removeEventListener('pointermove', begin)
       window.removeEventListener('mousemove', begin)
       window.removeEventListener('keydown', begin)
@@ -176,15 +214,17 @@ function ChatStage(props: { sender: string; title: string; lines: ChatLine[] }) 
       if (command.id === 'next') {
         clearTimer()
         setTyping(false)
-        setArmed(false)
         if (index.current >= props.lines.length) return
         const next = props.lines[index.current]
         index.current += 1
         push(next.text, 'them')
         schedule()
       } else if (command.id === 'custom' && command.text) {
-        setArmed(false)
         push(command.text, 'them')
+      } else if (command.id === 'history' && command.text) {
+        const parsed = parseHistory(command.text)
+        if (parsed.length === 0) return
+        setMessages((current) => [...current, ...parsed.map((item) => ({ ...item, id: `r-${nextId.current++}` }))])
       } else if (command.id === 'typing') {
         forced.current = Boolean(command.value)
         setTyping(Boolean(command.value))
@@ -199,39 +239,63 @@ function ChatStage(props: { sender: string; title: string; lines: ChatLine[] }) 
   const initial = props.sender.trim().charAt(0).toUpperCase() || '?'
 
   return (
-    <main className="teams-chat grid min-h-screen place-items-center p-4" data-testid="chat-stage">
-      <section className="flex h-[min(720px,100vh)] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-[var(--t-line)] shadow-2xl">
-        <header className="flex items-center gap-3 bg-[var(--t-header)] px-4 py-3">
-          <div className="relative grid h-10 w-10 place-items-center rounded-full bg-[#5b5fc7] text-sm font-semibold text-white">
-            {initial}
-            <span className="absolute right-0 bottom-0 h-3 w-3 rounded-full border-2 border-[var(--t-header)] bg-[#6bb700]" />
-          </div>
-          <div>
-            <p className="font-semibold">{props.sender}</p>
-            <p className="text-xs text-[var(--t-muted)]">{typing ? 'skriver…' : props.title}</p>
-          </div>
+    <main className="teams-pop" data-testid="chat-stage">
+      <section className="teams-window">
+        <header className="teams-titlebar">
+          <span className="teams-titlebar-name">{props.sender}</span>
+          <span className="teams-window-buttons">
+            <i aria-hidden="true" />
+            <i aria-hidden="true" className="is-max" />
+            <i aria-hidden="true" className="is-close" />
+          </span>
         </header>
-        <div ref={scroller} className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
-          {armed ? <p className="text-sm text-[var(--t-muted)]">Väntar.</p> : null}
-          {messages.map((message) => (
-            <div key={message.id} className={message.from === 'me' ? 'self-end' : 'self-start'}>
-              <p
-                className="max-w-xs rounded-lg px-3 py-2 text-sm"
-                style={{ background: message.from === 'me' ? 'var(--t-out)' : 'var(--t-in)' }}
-              >
-                {message.text}
-              </p>
-              <p className="mt-1 text-[11px] text-[var(--t-muted)]">{message.time}</p>
-            </div>
-          ))}
+        <div className="teams-person">
+          <div className="teams-avatar" aria-hidden="true">
+            {initial}
+            <span />
+          </div>
+          <p className="teams-person-name">{props.sender}</p>
+          <div className="teams-actions">
+            <IconVideo />
+            <IconCall />
+            <IconShare />
+          </div>
+        </div>
+        <nav className="teams-tabs">
+          <span className="is-on">Chatt</span>
+          <span>Filer</span>
+          <span>Foton</span>
+        </nav>
+        <div ref={scroller} className="teams-thread">
+          {messages.map((message, position) => {
+            const showDay = position === 0 || messages[position - 1].dayKey !== message.dayKey
+            const name = message.from === 'me' ? 'Du' : props.sender
+            return (
+              <div key={message.id}>
+                {showDay ? <p className="teams-day">{message.dayLabel}</p> : null}
+                <article className={message.from === 'me' ? 'is-me' : 'is-them'}>
+                  <p className="teams-meta">
+                    <strong>{name}</strong>
+                    <time>{message.time}</time>
+                  </p>
+                  <p className="teams-bubble">{message.text}</p>
+                </article>
+              </div>
+            )
+          })}
           {typing ? (
-            <p className="text-sm text-[var(--t-muted)]">
-              <span className="typing-dot">●</span> skriver…
+            <p className="teams-typing">
+              {props.sender} skriver…
+              <span>
+                <i />
+                <i />
+                <i />
+              </span>
             </p>
           ) : null}
         </div>
         <form
-          className="flex gap-2 border-t border-[var(--t-line)] bg-[var(--t-compose)] p-3"
+          className="teams-compose"
           onSubmit={(event) => {
             event.preventDefault()
             const text = reply.trim()
@@ -245,21 +309,104 @@ function ChatStage(props: { sender: string; title: string; lines: ChatLine[] }) 
               window.setTimeout(() => {
                 setTyping(false)
                 push(answer, 'them')
-              }, 1800)
-            }, 2500)
+              }, typingDuration(answer))
+            }, 2000 + Math.random() * 1500)
           }}
         >
-          <input
+          <textarea
             value={reply}
+            rows={2}
             placeholder="Skriv ett meddelande"
-            className="flex-1 bg-transparent text-sm outline-none"
             onChange={(event) => setReply(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }}
           />
-          <button type="submit" className="text-sm font-semibold text-[#5b5fc7]">
-            Skicka
-          </button>
+          <div className="teams-compose-bar">
+            <span>
+              <IconFormat />
+              <IconEmoji />
+              <IconGif />
+              <IconAttach />
+              <IconPlus />
+            </span>
+            <button type="submit" aria-label="Skicka" className={reply.trim() ? 'is-ready' : ''}>
+              <IconSend />
+            </button>
+          </div>
         </form>
       </section>
     </main>
+  )
+}
+
+function IconVideo() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="2" y="5" width="11" height="10" rx="1.5" />
+      <path d="M13 8.2 18 5.5v9L13 11.8z" />
+    </svg>
+  )
+}
+function IconCall() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M5.2 3.4h2.2l1.1 2.6-1.5 1a9 9 0 0 0 4 4l1-1.5 2.6 1.1v2.2c0 .7-.6 1.3-1.3 1.2A12.2 12.2 0 0 1 4 4.7c-.1-.7.5-1.3 1.2-1.3z" />
+    </svg>
+  )
+}
+function IconShare() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="3" y="4" width="10" height="8" rx="1" />
+      <path d="M12 8.5h3.2L12 12V8.5zM6 14h8v2H6z" />
+    </svg>
+  )
+}
+function IconFormat() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M6 15 9.2 5h1.6L14 15h-1.6l-.6-1.8H8.2L7.6 15H6zm2.6-3.2h2.8L10 7.2 8.6 11.8z" />
+    </svg>
+  )
+}
+function IconEmoji() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" />
+      <path d="M7.2 8.2h.2M12.6 8.2h.2M7.4 11.6c.7 1.2 1.6 1.8 2.6 1.8s1.9-.6 2.6-1.8" />
+    </svg>
+  )
+}
+function IconGif() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <rect x="2" y="5" width="16" height="10" rx="1.5" />
+      <path d="M5.2 12.2V8h2.2M5.2 10.1h1.6M9.2 8v4.2M12.2 8.2h2.4M12.2 8v4.2M12.2 10.2h2" />
+    </svg>
+  )
+}
+function IconAttach() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M8.2 13.6 13 8.8a2.2 2.2 0 0 0-3.1-3.1L5.2 10.4a3.4 3.4 0 0 0 4.8 4.8l5.2-5.2" />
+    </svg>
+  )
+}
+function IconPlus() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M10 4.5v11M4.5 10h11" />
+    </svg>
+  )
+}
+function IconSend() {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M3.5 10 16.5 3.5 12 16.5l-2.2-4.3L3.5 10z" />
+    </svg>
   )
 }

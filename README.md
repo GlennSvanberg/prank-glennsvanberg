@@ -7,7 +7,7 @@ Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.
 | Route | What happens |
 | --- | --- |
 | `/` | The word Prank, then categories. Each card is only a short name. |
-| `/chatt` | One popped-out chat. The first mouse move, key, or touch starts the script. |
+| `/teams` | A popped-out Teams chat. `/chatt` redirects here. History is already on screen; the first move starts new messages. |
 | `/skarmdump` | A pasted screenshot, shown 1:1. The next click or key melts, cracks, or explodes it. |
 | `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. |
 | `/stang` | A black screen and a close button that slips away. |
@@ -62,7 +62,7 @@ The phone link is `/remote/` plus a four-character code. That code is the PeerJS
 
 **Flytande fönster.** In Chrome or Edge, press **Öppna flytande fönster** before you leave. That calls `documentPictureInPicture.requestWindow`. The phone then switches the little window between a gray "Windows Update" idle, a Teams line, a sticky note, a restart warning, a fly, and a pair of eyes. Move and resize are best-effort (`moveTo` / `resizeTo`). Other browsers hide the button and show a short note.
 
-## Add a chat
+## Add a Teams chat
 
 Drop a file in `src/pranks/chat/scripts/`. `import.meta.glob` picks it up.
 
@@ -72,14 +72,21 @@ import type { ChatScript } from '../types'
 const script: ChatScript = {
   id: 'skrivaren',
   sender: 'Skrivaren',
-  title: 'Tillgänglig',
-  lines: [{ text: 'Den blinkar rött igen.' }],
+  history: [
+    { from: 'them', text: 'Den blinkade rött igår.', when: 'igår 15:06' },
+    { from: 'me', text: 'Jag startade om den.', when: 'igår 15:20' },
+  ],
+  messages: [{ text: 'Den blinkar rött igen.' }],
 }
 
 export default script
 ```
 
-`sender` is the name in the header. `lines` is one message per entry. `delayMs` overrides the 4–10 second pause before that message. The setup screen can still paste a one-off script, one line per message.
+`sender` is the name in the header. `history` is already in the thread when the prank starts. `messages` arrive after the first mouse move, key, or touch: about 1–2 seconds until the first one, then 2–5 seconds between messages and 1–2.5 seconds of typing (shorter when the line is short). `delayMs` on a message replaces that pause.
+
+The setup field **Tidigare konversation** is already filled with the selected script's history, so Start works without typing anything. One message per line. Start a line with `>` for the colleague's own messages (shown on the right as "Du"). An optional time goes first, for example `[igår 16:42]` or `[mån 09:15]`. Lines without a time get plausible times earlier today. The thread inserts Teams' date separators ("Igår", "Idag", or the weekday) on its own. If the field is emptied, the script's default history is used. The sender name is the only thing you need to change when you want a different name.
+
+The phone can also append a history line with **Lägg i historiken**, using the same one-line format.
 
 ## Several screens
 
