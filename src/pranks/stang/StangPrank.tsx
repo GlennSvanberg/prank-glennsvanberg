@@ -9,12 +9,6 @@ import { useRemoteHost } from '../../remote/useRemote'
 import { useMultiScreen } from '../multiScreen'
 import { PrankChrome, ScreenSetup, SetupFrame, usePrankSession } from '../session'
 
-type ButtonKind = 'windows' | 'mac' | 'label'
-
-function buttonKind(value: string | null): ButtonKind {
-  if (value === 'mac' || value === 'label') return value
-  return 'windows'
-}
 type Spot = { x: number; y: number; screen: number; wobble: boolean }
 
 export function StangPrank() {
@@ -26,7 +20,6 @@ export function StangPrank() {
     actions: stangRemoteActions,
     onExit: session.exit,
   })
-  const [kind, setKind] = useState<ButtonKind>('windows')
 
   if (screens.role === 'pending') return null
 
@@ -37,32 +30,14 @@ export function StangPrank() {
         <SetupFrame
           kicker="Stängknappen"
           title="Den går inte att träffa"
-          lede="En svart skärm och en stängknapp som flyr. Den går att klicka i två sekunder om fjärrkontrollen fryser den."
+          lede="En svart skärm och en röd Stäng-knapp som flyr. Den går att klicka i två sekunder om fjärrkontrollen fryser den."
           canStart
           onStart={() => {
             session.start()
-            void screens.launch('/stang', { kind })
+            void screens.launch('/stang', {})
           }}
         >
-          <div className="flex gap-2">
-            {(
-              [
-                ['windows', 'Windows-kryss'],
-                ['mac', 'Mac-prick'],
-                ['label', 'Stäng'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={`rounded-full px-3 py-1 text-sm ${kind === id ? 'bg-amber text-ink' : 'bg-ink'}`}
-                onClick={() => setKind(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <ScreenSetup screens={screens} path="/stang" extra={{ kind }} />
+          <ScreenSetup screens={screens} path="/stang" extra={{}} />
           <RemoteOffer
             enabled={remote.enabled}
             onEnabled={remote.setEnabled}
@@ -74,17 +49,14 @@ export function StangPrank() {
           <RemoteExtras />
         </SetupFrame>
       ) : (
-        <StangStage
-          kind={screens.role === 'secondary' ? buttonKind(screens.params.get('kind')) : kind}
-          screens={screens}
-        />
+        <StangStage screens={screens} />
       )}
       <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
     </>
   )
 }
 
-function StangStage(props: { kind: ButtonKind; screens: ReturnType<typeof useMultiScreen> }) {
+function StangStage(props: { screens: ReturnType<typeof useMultiScreen> }) {
   const [spot, setSpot] = useState<Spot>({ x: 0.7, y: 0.3, screen: 0, wobble: false })
   const [note, setNote] = useState('')
   const frozen = useRef(0)
@@ -173,7 +145,8 @@ function StangStage(props: { kind: ButtonKind; screens: ReturnType<typeof useMul
         <button
           type="button"
           tabIndex={-1}
-          className={`absolute ${spot.wobble ? 'stang-wobble' : ''}`}
+          data-testid="stang-close"
+          className={`stang-close absolute ${spot.wobble ? 'stang-wobble' : ''}`}
           style={{
             left: `${spot.x * 100}%`,
             top: `${spot.y * 100}%`,
@@ -186,13 +159,7 @@ function StangStage(props: { kind: ButtonKind; screens: ReturnType<typeof useMul
             flee()
           }}
         >
-          {props.kind === 'windows' ? (
-            <span className="grid h-8 w-12 place-items-center bg-white text-lg text-black">✕</span>
-          ) : null}
-          {props.kind === 'mac' ? <span className="block h-4 w-4 rounded-full bg-[#ff5f57]" /> : null}
-          {props.kind === 'label' ? (
-            <span className="rounded bg-white px-3 py-1 text-sm text-black">Stäng</span>
-          ) : null}
+          Stäng
         </button>
       ) : null}
       {note ? <p className="absolute bottom-8 left-1/2 -translate-x-1/2 text-xs text-white/70">{note}</p> : null}
