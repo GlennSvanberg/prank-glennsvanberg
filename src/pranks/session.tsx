@@ -2,13 +2,15 @@ import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 
+import type { useMultiScreen } from './multiScreen'
+import { screenSummary } from './multiScreen'
 import { unlockAudio } from './audio'
 
 export const SECRET_EXIT_LABEL = 'Ctrl + Shift + Backspace'
 
 type WakeSentinel = { release: () => Promise<void> }
 
-export type PrankPhase = 'setup' | 'countdown' | 'live'
+export type PrankPhase = 'setup' | 'live'
 
 function requestWakeLock(): Promise<WakeSentinel | null> {
   if (!('wakeLock' in navigator)) return Promise.resolve(null)
@@ -18,13 +20,8 @@ function requestWakeLock(): Promise<WakeSentinel | null> {
     .catch(() => null)
 }
 
-/**
- * Fullscreen, audio unlock, and the wake lock are all kicked off
- * synchronously so the browser still treats them as part of the click.
- */
-export function armPrankEnvironment(
-  lockRef: RefObject<WakeSentinel | null>,
-): void {
+/** Fullscreen, audio, and the wake lock start inside the Start click. */
+export function armPrankEnvironment(lockRef: RefObject<WakeSentinel | null>): void {
   if (!document.fullscreenElement) {
     void document.documentElement.requestFullscreen().catch(() => undefined)
   }
@@ -34,15 +31,16 @@ export function armPrankEnvironment(
   })
 }
 
-export function usePrankSession(defaultDelay = 10) {
+export function usePrankSession(options?: { beforeExit?: () => void }) {
   const navigate = useNavigate()
   const [phase, setPhase] = useState<PrankPhase>('setup')
-  const [delay, setDelay] = useState(defaultDelay)
-  const [secondsLeft, setSecondsLeft] = useState(defaultDelay)
   const [fullscreen, setFullscreen] = useState(false)
   const lockRef = useRef<WakeSentinel | null>(null)
+  const beforeExitRef = useRef(options?.beforeExit)
+  beforeExitRef.current = options?.beforeExit
 
   const exit = useCallback(() => {
+    beforeExitRef.current?.()
     const release = lockRef.current?.release() ?? Promise.resolve()
     lockRef.current = null
     void release.catch(() => undefined)
@@ -50,6 +48,12 @@ export function usePrankSession(defaultDelay = 10) {
       void document.exitFullscreen().catch(() => undefined)
     }
     document.body.classList.remove('prank-live')
+    const secondary =
+      new URLSearchParams(window.location.search).get('display') === 'secondary'
+    if (secondary) {
+      window.close()
+      return
+    }
     void navigate({ to: '/' })
   }, [navigate])
 
@@ -60,13 +64,8 @@ export function usePrankSession(defaultDelay = 10) {
 
   const start = useCallback(() => {
     armPrankEnvironment(lockRef)
-    if (delay <= 0) {
-      setPhase('live')
-      return
-    }
-    setSecondsLeft(delay)
-    setPhase('countdown')
-  }, [delay])
+    setPhase('live')
+  }, [])
 
   useEffect(() => {
     const onChange = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -92,18 +91,6 @@ export function usePrankSession(defaultDelay = 10) {
   }, [phase])
 
   useEffect(() => {
-    if (phase !== 'countdown') return
-    if (secondsLeft <= 0) {
-      setPhase('live')
-      return
-    }
-    const timer = window.setTimeout(() => {
-      setSecondsLeft((value) => value - 1)
-    }, 1000)
-    return () => window.clearTimeout(timer)
-  }, [phase, secondsLeft])
-
-  useEffect(() => {
     if (phase !== 'live') return
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
@@ -115,24 +102,13 @@ export function usePrankSession(defaultDelay = 10) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [phase])
 
-  return {
-    phase,
-    delay,
-    setDelay,
-    secondsLeft,
-    fullscreen,
-    start,
-    exit,
-    enterFullscreen,
-  }
+  return { phase, fullscreen, start, exit, enterFullscreen }
 }
 
 export function SetupFrame({
   kicker,
   title,
   lede,
-  delay,
-  onDelayChange,
   canStart,
   disabledReason,
   onStart,
@@ -141,8 +117,6 @@ export function SetupFrame({
   kicker: string
   title: string
   lede: string
-  delay: number
-  onDelayChange: (value: number) => void
   canStart: boolean
   disabledReason?: string
   onStart: () => void
@@ -156,49 +130,21 @@ export function SetupFrame({
       <p className="mt-8 text-xs font-semibold tracking-[0.22em] text-amber uppercase">
         {kicker}
       </p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
-        {title}
-      </h1>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-        {lede}
-      </p>
-
+      <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{lede}</p>
       <div className="mt-8 flex flex-col gap-6 rounded-3xl border border-line bg-ink-2 p-5 sm:p-7">
         {children}
-
-        <label className="block">
-          <span className="text-sm font-medium">
-            Vänta innan pranket armeras: {delay} s
-          </span>
-          <input
-            className="mt-3 w-full accent-amber"
-            type="range"
-            min={0}
-            max={60}
-            step={1}
-            value={delay}
-            onChange={(event) => onDelayChange(Number(event.target.value))}
-          />
-          <span className="mt-2 block text-sm text-muted">
-            {delay === 0
-              ? 'Armeras direkt. Fullskärm slås på med en gång.'
-              : `Du har ${delay} sekunder på dig att gå därifrån. Skärmen fylls redan, men inget händer förrän tiden är ute.`}
-          </span>
-        </label>
-
         <div className="rounded-2xl bg-black/30 px-4 py-3 text-sm leading-relaxed text-muted">
           <p>
-            Hemlig utgång, om du behöver avbryta:{' '}
-            <span className="text-paper">{SECRET_EXIT_LABEL}</span>. Esc lämnar
-            bara fullskärm. Pranket ligger kvar, och nästa klick kan ta tillbaka
-            fullskärmen. En diskret Avsluta-knapp syns när fullskärm är av.
+            Hemlig utgång: <span className="text-paper">{SECRET_EXIT_LABEL}</span>. Esc
+            lämnar bara fullskärm. Pranket ligger kvar, och nästa klick kan ta tillbaka
+            fullskärmen.
           </p>
           <p className="mt-2">
-            Ingenting lämnar den här datorn. Ingen inloggning, ingen
-            uppladdning, ingen spårning.
+            Ingenting lämnar den här datorn. Ingen inloggning, ingen uppladdning, ingen
+            spårning.
           </p>
         </div>
-
         <button
           type="button"
           data-testid="start-prank"
@@ -220,47 +166,31 @@ export function SetupFrame({
 }
 
 export function PrankChrome({
-  phase,
-  secondsLeft,
   fullscreen,
   onExit,
   onRefull,
 }: {
-  phase: PrankPhase
-  secondsLeft: number
   fullscreen: boolean
   onExit: () => void
   onRefull: () => void
 }) {
+  if (fullscreen) return null
   return (
-    <>
-      {phase === 'countdown' ? (
-        <div className="pointer-events-none fixed top-4 left-4 z-50 rounded-full bg-black/70 px-4 py-2 text-sm text-white shadow-lg">
-          Gå härifrån · aktiveras om {secondsLeft}s
-        </div>
-      ) : null}
-      {phase === 'live' && !fullscreen ? (
-        <div className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-3">
-          <div className="flex items-center gap-3 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm">
-            <button
-              type="button"
-              onClick={onRefull}
-              className="rounded-full px-2 py-1 hover:bg-white/10"
-            >
-              Klicka för fullskärm
-            </button>
-            <button
-              type="button"
-              data-testid="exit-prank"
-              onClick={onExit}
-              className="rounded-full px-2 py-1 hover:bg-white/10"
-            >
-              Avsluta prank
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </>
+    <div className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-3">
+      <div className="flex items-center gap-3 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm">
+        <button type="button" onClick={onRefull} className="rounded-full px-2 py-1 hover:bg-white/10">
+          Klicka för fullskärm
+        </button>
+        <button
+          type="button"
+          data-testid="exit-prank"
+          onClick={onExit}
+          className="rounded-full px-2 py-1 hover:bg-white/10"
+        >
+          Avsluta prank
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -298,6 +228,41 @@ export function PrankReveal({
           ) : null}
         </div>
       </div>
+    </div>
+  )
+}
+
+export function ScreenSetup({
+  screens,
+  path,
+  extra,
+}: {
+  screens: ReturnType<typeof useMultiScreen>
+  path: string
+  extra: Record<string, string>
+}) {
+  if (screens.role !== 'primary') return null
+  return (
+    <div className="rounded-2xl border border-line px-4 py-3 text-sm">
+      <p data-testid="screen-count">
+        {screenSummary({
+          supported: screens.supported,
+          detected: screens.detected,
+          extended: screens.extended,
+        })}
+      </p>
+      <p className="mt-1 text-muted">
+        Fungerar inte fönsterhanteringen kan du öppna ett fönster, dra det till den
+        andra skärmen och trycka F11.
+      </p>
+      <button
+        type="button"
+        data-testid="open-screen-2"
+        onClick={() => screens.openFallback(path, extra)}
+        className="mt-3 rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink"
+      >
+        Öppna på skärm 2
+      </button>
     </div>
   )
 }

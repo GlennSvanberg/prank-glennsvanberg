@@ -89,3 +89,70 @@ textarea {
 .rise-in {
   animation: rise-in 0.45s ease both;
 }
+
+.home-shell {
+  background: #f6f3ee;
+  color: #1c1915;
+}
+
+.home-card {
+  border-color: #e4ddd0;
+  background: #fffdf8;
+}
+
+.home-card:hover {
+  border-color: #ffb020;
+}
+
+@media (prefers-color-scheme: dark) {
+  .home-shell {
+    background: #14120e;
+    color: #f4efe6;
+  }
+
+  .home-card {
+    border-color: #3a342c;
+    background: #1e1b16;
+  }
+}
+
+.teams-chat {
+  --t-bg: #f5f5f5;
+  --t-header: #ffffff;
+  --t-text: #242424;
+  --t-muted: #616161;
+  --t-line: #e1dfdd;
+  --t-in: #ffffff;
+  --t-out: #e8ebfa;
+  --t-compose: #ffffff;
+  background: var(--t-bg);
+  color: var(--t-text);
+  font-family: 'Segoe UI', sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .teams-chat {
+    --t-bg: #1f1f1f;
+    --t-header: #292929;
+    --t-text: #ffffff;
+    --t-muted: #adadad;
+    --t-line: #3d3d3d;
+    --t-in: #2d2d2d;
+    --t-out: #4f52b2;
+    --t-compose: #292929;
+  }
+}
+
+@keyframes stang-wobble {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) translateX(0);
+  }
+  50% {
+    transform: translate(-50%, -50%) translateX(7px);
+  }
+}
+
+.stang-wobble {
+  animation: stang-wobble 0.14s linear infinite;
+}

@@ -1,26 +1,20 @@
 # Prank
 
-Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.se). Glenn opens a prank on a colleague's computer, presses **Starta**, and leaves. The page goes fullscreen. When the colleague touches the mouse or keyboard, something funny happens.
-
-Everything runs in the browser. There is no backend, no account, no upload, and no tracking. Screenshots and chat replies never leave the tab.
+Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.se). Glenn opens a prank on a colleague's computer, presses **Starta**, and leaves. The page stays in the browser. There is no backend, no account, no upload, and no tracking.
 
 ## Pranks
 
-| Route          | What happens                                                                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`            | Swedish collection page. Cards come from the prank registry.                                                                                           |
-| `/skarmdump`   | Paste or upload a desktop screenshot. It is shown 1:1. A click melts it, cracks it, shatters it, or picks at random.                                   |
-| `/chatt`       | A generic chat app (Teams-like layout and colors, original icon). Scripted Swedish messages arrive after the colleague moves. Replies stay in the tab. |
-| `/uppdatering` | A Windows 11-style update screen that creeps, sticks at 99%, and sometimes goes backwards. Optional bluescreen when a key is pressed.                  |
+| Route | What happens |
+| --- | --- |
+| `/` | The word Prank, then categories. Each card is only a short name. |
+| `/chatt` | One popped-out chat. The first mouse move, key, or touch starts the script. |
+| `/skarmdump` | A pasted screenshot, shown 1:1. The next click or key melts, cracks, or explodes it. |
+| `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. |
+| `/stang` | A black screen and a close button that slips away. |
+| `/hejaklacken` | The webcam watches body language and plays sounds while the tab sits in the background. |
+| `/remote/:id` | The phone. It follows the mode the computer is in. |
 
-On every prank:
-
-- **Starta** is a real click. It requests fullscreen, resumes the audio context, and asks for a screen wake lock.
-- A delay (default 10 seconds) lets Glenn leave before the prank arms. The scene is already up; it just does not react yet.
-- **Esc** only leaves fullscreen. The scene keeps filling the window. A small bar offers fullscreen again and **Avsluta prank**.
-- Secret exit, also written on the setup screen: **Ctrl + Shift + Backspace**.
-
-Sounds are synthesized with Web Audio. There are no hotlinked assets.
+**Esc** only leaves fullscreen. The secret exit on the fullscreen pranks is **Ctrl + Shift + Backspace**. Hejaklacken ends when the tab is closed.
 
 ## Scripts
 
@@ -35,25 +29,64 @@ Dev server: [http://localhost:3000](http://localhost:3000).
 npm run build
 ```
 
-`npm run build` runs Vite with the Nitro plugin. On Vercel, import the repo and keep the detected **TanStack Start** preset (`vercel.json` sets `"framework": "tanstack-start"`). Do not set a custom output directory. Nitro publishes the app as Vercel functions and static assets.
+On Vercel, keep the detected **TanStack Start** preset (`vercel.json` sets `"framework": "tanstack-start"`). Do not set a custom output directory.
 
 ## Add a prank
 
-1. Add a folder under `src/pranks/<id>/` with the setup form and the live scene.
-2. Use `usePrankSession`, `SetupFrame`, and `PrankChrome` from `src/pranks/session.tsx`. Call `session.start` from the Start button's click handler so fullscreen and audio stay tied to that gesture.
-3. Add a route file, for example `src/routes/mitt-prank.tsx`:
+1. Add `src/pranks/<id>/` with the setup form and the live scene.
+2. Use `usePrankSession`, `SetupFrame`, and `PrankChrome` from `src/pranks/session.tsx`. Call `session.start()` inside the Start click so fullscreen and audio stay on that gesture.
+3. Mount `RemoteEffects`, `RemoteOffer`, and `RemoteExtras`, and call `useRemoteHost` with the actions from the registry. The offer is the QR code before Start. After Start the page only listens.
+4. Add `src/routes/mitt-prank.tsx` with `createFileRoute`.
+5. Register the prank in `src/pranks/registry.ts`, including its `remote` actions.
 
-```tsx
-import { createFileRoute } from '@tanstack/react-router'
+### Remote actions
 
-import { MyPrank } from '../pranks/mitt-prank/MyPrank'
+Declare them on the registry entry. Each action has an `id`, a Swedish `label`, a `mode`, and an optional `input`.
 
-export const Route = createFileRoute('/mitt-prank')({
-  component: MyPrank,
-  head: () => ({ meta: [{ title: 'Mitt prank – Prank' }] }),
-})
+```ts
+remote: [
+  { id: 'next', label: 'Nästa meddelande', mode: 'foreground' },
+  { id: 'custom', label: 'Eget meddelande', input: 'text', mode: 'foreground' },
+]
 ```
 
-4. Register it in `src/pranks/registry.ts`. The home page maps that list, so the card shows up on its own. The `to` field has to match the route path.
+`mode` is `background` (the tab is hidden), `foreground` (the page is visible), `pip` (the floating window is open), or `always`. The phone enables only the tools for the mode the computer reports. The live scene subscribes with `subscribeCommands` from `src/remote/bus.ts` and handles its own ids. Shared tools (soundboard, speech, notifications, ghost cursor, fly, sabotage, battery, Teams call, floating-window skins) are handled by `RemoteEffects`.
 
-Keep new pranks client-side. Do not add a login, a credential field, analytics, or a request that sends the colleague's screen or messages anywhere.
+The phone link is `/remote/` plus a four-character code. That code is the PeerJS id (`prank-CODE`) on PeerJS's public broker. `src/remote/transport.ts` is the only file that knows about PeerJS. Swap that file for Convex or Supabase Realtime if a network blocks WebRTC. The phone shows **Ansluten** or **Frånkopplad**, and a heartbeat reconnects.
+
+## Så här riggar du
+
+**Bakgrund.** Leave the tab open but not focused. Start has already unlocked audio and a quiet tone keeps it from being throttled. On the phone, use the soundboard, Swedish speech, and a real OS notification. Allow notifications from the setup screen first. Hejaklacken's triggers live in this mode: minimize the tab and let the colleague work.
+
+**Förgrund.** The prank page is visible, usually fullscreen. The phone's touchpad moves a drawn cursor, typed text appears in a notepad, the joystick steers a fly, and the sabotage buttons tilt, dim, shake, or invert the page. Battery and the incoming Teams call are here too, plus that prank's own buttons (melt, 99%, move the close button, and so on).
+
+**Flytande fönster.** In Chrome or Edge, press **Öppna flytande fönster** before you leave. That calls `documentPictureInPicture.requestWindow`. The phone then switches the little window between a gray "Windows Update" idle, a Teams line, a sticky note, a restart warning, a fly, and a pair of eyes. Move and resize are best-effort (`moveTo` / `resizeTo`). Other browsers hide the button and show a short note.
+
+## Add a chat
+
+Drop a file in `src/pranks/chat/scripts/`. `import.meta.glob` picks it up.
+
+```ts
+import type { ChatScript } from '../types'
+
+const script: ChatScript = {
+  id: 'skrivaren',
+  sender: 'Skrivaren',
+  title: 'Tillgänglig',
+  lines: [{ text: 'Den blinkar rött igen.' }],
+}
+
+export default script
+```
+
+`sender` is the name in the header. `lines` is one message per entry. `delayMs` overrides the 4–10 second pause before that message. The setup screen can still paste a one-off script, one line per message.
+
+## Several screens
+
+`useMultiScreen(channelName)` in `src/pranks/multiScreen.ts` uses the Window Management API. On Start it asks for permission, fullscreens the current screen, and opens a popup on each other screen with `?display=secondary`. The windows share a `BroadcastChannel`. If the API is missing, setup shows **Öppna på skärm 2**.
+
+## Sounds
+
+The soundboard (fart, burp, yawn, laugh, applause, "nej nej nej", cat, phone, error ding, USB in/out, ringing) is synthesized in `src/remote/sounds.ts`. Hejaklacken's wav files are generated by `scripts/make-sounds.mjs`. Both are original and released as CC0. They are not recordings from Windows or Teams. The Teams call button embeds the public YouTube film after **Svara**; the ringtone itself is the synthesized one.
+
+MediaPipe's pose and face models sit in `public/models` and the wasm runtime in `public/mediapipe`, so the camera prank does not fetch them at runtime. Nothing from the camera is uploaded.

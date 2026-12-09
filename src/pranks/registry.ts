@@ -1,40 +1,53 @@
-export type PrankRoute = '/skarmdump' | '/chatt' | '/uppdatering'
+import {
+  chatRemoteActions,
+  hejaRemoteActions,
+  screenshotRemoteActions,
+  stangRemoteActions,
+  updateRemoteActions,
+} from '../remote/catalog'
+import type { RemoteAction } from '../remote/types'
+
+export type PrankRoute =
+  | '/skarmdump'
+  | '/chatt'
+  | '/uppdatering'
+  | '/stang'
+  | '/hejaklacken'
 
 export type PrankDefinition = {
   id: string
   to: PrankRoute
   name: string
-  tagline: string
-  description: string
+  category: string
+  /** Buttons the phone shows while this prank is running. */
+  remote: RemoteAction[]
 }
 
-/**
- * Add a card on the home page by appending to this list and creating a
- * matching route. See README.
- */
+/** Home page order. Cards only show the short name. */
 export const pranks: PrankDefinition[] = [
+  { id: 'chatt', to: '/chatt', name: 'Chatt', category: 'Chatt', remote: chatRemoteActions },
   {
     id: 'skarmdump',
     to: '/skarmdump',
     name: 'Skärmdump',
-    tagline: 'Skrivbordet som inte tål att man klickar',
-    description:
-      'Klistra in kollegans riktiga skrivbord. När de klickar smälter det, spricker eller exploderar.',
-  },
-  {
-    id: 'chatt',
-    to: '/chatt',
-    name: 'Chatt',
-    tagline: 'Chefen skriver. Det eskalerar.',
-    description:
-      'En fejkad chatt, tydligt utan inloggning. Meddelanden trillar in när musen rör sig, och svaren är påhittade.',
+    category: 'Skärm',
+    remote: screenshotRemoteActions,
   },
   {
     id: 'uppdatering',
     to: '/uppdatering',
     name: 'Uppdatering',
-    tagline: '99% i all evighet',
-    description:
-      'En uppdateringsskärm som kryper framåt, fastnar, backar och ibland byter till en blåskärm.',
+    category: 'Skärm',
+    remote: updateRemoteActions,
+  },
+  { id: 'stang', to: '/stang', name: 'Stängknappen', category: 'Skärm', remote: stangRemoteActions },
+  {
+    id: 'hejaklacken',
+    to: '/hejaklacken',
+    name: 'Hejaklacken',
+    category: 'Rummet',
+    remote: hejaRemoteActions,
   },
 ]
+
+export const prankCategories = ['Chatt', 'Skärm', 'Rummet'] as const

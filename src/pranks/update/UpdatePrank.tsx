@@ -1,265 +1,186 @@
 import { useEffect, useState } from 'react'
 
+import { subscribeCommands } from '../../remote/bus'
+import { updateRemoteActions } from '../../remote/catalog'
+import { RemoteEffects } from '../../remote/effects'
+import { RemoteExtras } from '../../remote/RemoteExtras'
+import { RemoteOffer } from '../../remote/RemoteOffer'
+import { useRemoteHost } from '../../remote/useRemote'
 import { playBsod } from '../audio'
-import {
-  PrankChrome,
-  PrankReveal,
-  SetupFrame,
-  usePrankSession,
-} from '../session'
+import { useMultiScreen } from '../multiScreen'
+import { PrankChrome, PrankReveal, ScreenSetup, SetupFrame, usePrankSession } from '../session'
 
-type Language = 'sv' | 'en'
-
-const COPY = {
-  sv: {
-    title: 'Arbetar med uppdateringar',
-    complete: 'klart',
-    warning: 'Stäng inte av datorn',
-    funny: [
-      'Installerar tålamod...',
-      'Räknar dina musklick...',
-      'Uppdaterar uppdateraren...',
-      'Avinstallerar måndag...',
-      'Optimerar kaffepausen...',
-      'Letar efter fler procent...',
-      'Synkar med framtiden...',
-      'Nästan klart. Definierar om klart...',
-      'Säkerhetskopierar dina suckar...',
-      'Startar om procenträknaren...',
-    ],
-    bsodTitle: 'Din dator stötte på ett skämt och måste tänka efter.',
-    bsodBody: 'Inget har gått sönder och ingenting samlades in.',
-    stop: 'Stoppkod: OFFICE_PRANK',
-  },
-  en: {
-    title: 'Working on updates',
-    complete: 'complete',
-    warning: "Don't turn off your computer",
-    funny: [
-      'Installing patience...',
-      'Counting your mouse clicks...',
-      'Updating the updater...',
-      'Uninstalling Monday...',
-      'Optimizing the coffee break...',
-      'Looking for more percent...',
-      'Syncing with the future...',
-      'Almost done. Redefining done...',
-      'Backing up your sighs...',
-      'Restarting the percent counter...',
-    ],
-    bsodTitle: 'Your PC ran into a joke and needs to think about it.',
-    bsodBody: 'Nothing broke, and nothing was collected.',
-    stop: 'Stop code: OFFICE_PRANK',
-  },
-} as const
+const LINES = [
+  'Förbereder Windows',
+  'Arbetar med uppdateringar',
+  'Nästan klart',
+  'Stänger av en gång till',
+  'Låter bli att starta om',
+  'Räknar till 99',
+  'Tar en kaffe',
+]
 
 export function UpdatePrank() {
-  const session = usePrankSession(10)
-  const [language, setLanguage] = useState<Language>('sv')
-  const [bsodOnKey, setBsodOnKey] = useState(true)
+  const screens = useMultiScreen('prank-update')
+  const session = usePrankSession({ beforeExit: () => screens.closeAll() })
+  const remote = useRemoteHost({
+    prank: 'uppdatering',
+    name: 'Uppdatering',
+    actions: updateRemoteActions,
+    onExit: session.exit,
+  })
+  const [lang, setLang] = useState<'sv' | 'en'>('sv')
+  const [allowBsod, setAllowBsod] = useState(true)
+
+  if (screens.role === 'pending') return null
 
   return (
     <>
-      {session.phase === 'setup' ? (
+      <RemoteEffects live={session.phase === 'live' || screens.role === 'secondary'} />
+      {session.phase === 'setup' && screens.role === 'primary' ? (
         <SetupFrame
           kicker="Uppdatering"
           title="Den blir aldrig klar"
-          lede="En fullskärm som ser ut som en vanlig uppdatering. Procenten smyger, fastnar på 99, backar och byter meddelande. Ingen logotyp, bara snurran och texten."
-          delay={session.delay}
-          onDelayChange={session.setDelay}
+          lede="En uppdatering som kryper, fastnar och ibland backar. Fullskärm direkt."
           canStart
-          onStart={session.start}
+          onStart={() => {
+            session.start()
+            void screens.launch('/uppdatering', { lang, bsod: allowBsod ? '1' : '0' })
+          }}
         >
-          <fieldset>
-            <legend className="text-sm font-medium">
-              Språk på uppdateringsskärmen
-            </legend>
-            <div className="mt-3 flex gap-2">
-              {(
-                [
-                  ['sv', 'Svenska'],
-                  ['en', 'English'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setLanguage(id)}
-                  className={`rounded-full px-4 py-2 text-sm ${
-                    language === id ? 'bg-amber text-ink' : 'bg-black/30'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          <label className="flex items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1 accent-amber"
-              checked={bsodOnKey}
-              onChange={(event) => setBsodOnKey(event.target.checked)}
-            />
-            <span>
-              <span className="font-medium">Blåskärm om en tangent trycks</span>
-              <span className="mt-1 block text-muted">
-                Esc lämnar bara fullskärm. Den hemliga utgången avbryter pranket
-                utan blåskärm.
-              </span>
-            </span>
+          <div className="flex gap-2">
+            <button type="button" className="rounded-full bg-ink px-3 py-1" onClick={() => setLang('sv')}>
+              Svenska
+            </button>
+            <button type="button" className="rounded-full bg-ink px-3 py-1" onClick={() => setLang('en')}>
+              English
+            </button>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={allowBsod} onChange={(event) => setAllowBsod(event.target.checked)} />
+            Blåskärm om någon trycker en tangent
           </label>
+          <ScreenSetup screens={screens} path="/uppdatering" extra={{ lang, bsod: allowBsod ? '1' : '0' }} />
+          <RemoteOffer
+            enabled={remote.enabled}
+            onEnabled={remote.setEnabled}
+            code={remote.code}
+            url={remote.url}
+            qr={remote.qr}
+            status={remote.status}
+          />
+          <RemoteExtras />
         </SetupFrame>
-      ) : null}
-
-      {session.phase !== 'setup' ? (
+      ) : (
         <UpdateStage
-          language={language}
-          bsodOnKey={bsodOnKey}
-          armed={session.phase === 'live'}
-          onHome={session.exit}
-        />
-      ) : null}
-
-      {session.phase !== 'setup' ? (
-        <PrankChrome
-          phase={session.phase}
-          secondsLeft={session.secondsLeft}
-          fullscreen={session.fullscreen}
+          lang={screens.role === 'secondary' ? (screens.params.get('lang') === 'en' ? 'en' : 'sv') : lang}
+          allowBsod={screens.role === 'secondary' ? screens.params.get('bsod') !== '0' : allowBsod}
+          screens={screens}
           onExit={session.exit}
-          onRefull={session.enterFullscreen}
         />
-      ) : null}
+      )}
+      <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
     </>
   )
 }
 
-function UpdateStage({
-  language,
-  bsodOnKey,
-  armed,
-  onHome,
-}: {
-  language: Language
-  bsodOnKey: boolean
-  armed: boolean
-  onHome: () => void
+function UpdateStage(props: {
+  lang: 'sv' | 'en'
+  allowBsod: boolean
+  screens: ReturnType<typeof useMultiScreen>
+  onExit: () => void
 }) {
-  const copy = COPY[language]
   const [percent, setPercent] = useState(12)
-  const [funny, setFunny] = useState<string>(copy.funny[0])
+  const [line, setLine] = useState(LINES[0])
   const [bsod, setBsod] = useState(false)
-  const [showReveal, setShowReveal] = useState(false)
+  const [owner, setOwner] = useState(props.screens.role !== 'secondary')
 
   useEffect(() => {
-    if (!armed || bsod) return
-    let current = 12
-    let stuck = false
-    let ticks = 0
-    let timer = 0
-    const tick = () => {
-      ticks += 1
-      const roll = Math.random()
-      if (current >= 99) stuck = true
-      if (ticks < 5) {
-        current = Math.min(99, current + 1)
-      } else if (stuck) {
-        if (roll < 0.12) current = 68 + Math.floor(Math.random() * 20)
-        else if (roll < 0.55) current = 95 + Math.floor(Math.random() * 4)
-        else current = 99
-      } else if (roll < 0.16 && current > 4) {
-        current -= 1 + Math.floor(Math.random() * 4)
-      } else if (roll < 0.28) {
-        // stall
-      } else {
-        current = Math.min(99, current + 1)
-      }
-      setPercent(current)
-      if (Math.random() < 0.22) {
-        const index = Math.floor(Math.random() * copy.funny.length)
-        setFunny(copy.funny[index] ?? '')
-      }
-      timer = window.setTimeout(tick, 650 + Math.random() * 1400)
-    }
-    timer = window.setTimeout(tick, 900)
-    return () => window.clearTimeout(timer)
-  }, [armed, bsod, copy.funny])
+    if (!owner || bsod) return
+    const timer = window.setInterval(() => {
+      setPercent((current) => {
+        let next = current
+        if (current < 30) next = current + 1
+        else if (current > 96 && Math.random() < 0.35) next = current - 2
+        else if (Math.random() < 0.55) next = Math.min(99, current + 1)
+        return Math.max(4, Math.min(99, next))
+      })
+      if (Math.random() < 0.2) setLine(LINES[Math.floor(Math.random() * LINES.length)])
+    }, 900)
+    return () => window.clearInterval(timer)
+  }, [owner, bsod])
 
   useEffect(() => {
-    if (!armed || !bsodOnKey || bsod) return
+    if (!owner) return
+    props.screens.post({ type: 'progress', percent, line, bsod })
+  }, [percent, line, bsod, owner, props.screens])
+
+  useEffect(() => {
+    return props.screens.subscribe((packet) => {
+      if (packet.type !== 'progress') return
+      setOwner(false)
+      if (typeof packet.percent === 'number') setPercent(packet.percent)
+      if (typeof packet.line === 'string') setLine(packet.line)
+      if (packet.bsod === true) setBsod(true)
+    })
+  }, [props.screens])
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.repeat) return
+      if (!props.allowBsod) return
       if (event.key === 'Escape') return
-      if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (
-        event.key === 'Shift' ||
-        event.key === 'Control' ||
-        event.key === 'Alt' ||
-        event.key === 'Meta'
-      ) {
-        return
-      }
+      if (event.ctrlKey && event.shiftKey) return
       setBsod(true)
+      props.screens.post({ type: 'progress', percent, line, bsod: true })
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [armed, bsodOnKey, bsod])
+  }, [props.allowBsod, props.screens, percent, line])
 
   useEffect(() => {
     if (!bsod) return
     playBsod()
-    const timer = window.setTimeout(() => setShowReveal(true), 4200)
-    return () => window.clearTimeout(timer)
   }, [bsod])
+
+  useEffect(() => {
+    return subscribeCommands((command) => {
+      if (command.id === 'percent99') setPercent(99)
+      if (command.id === 'bsod') setBsod(true)
+      if (command.id === 'restart') {
+        setBsod(false)
+        setPercent(12)
+        setLine(LINES[0])
+      }
+    })
+  }, [])
 
   if (bsod) {
     return (
-      <div
-        data-testid="bsod"
-        className="fixed inset-0 z-10 flex items-center bg-[#0078d7] px-10 text-white sm:px-24"
-        style={{ fontFamily: 'Segoe UI, sans-serif', cursor: 'default' }}
-      >
-        <div className="max-w-3xl">
+      <main className="grid min-h-screen place-items-center bg-[#0078d4] p-8 text-white">
+        <div className="max-w-xl">
           <p className="text-7xl">:(</p>
-          <p className="mt-8 text-2xl leading-snug sm:text-3xl">
-            {copy.bsodTitle}
+          <p className="mt-6 text-2xl">
+            {props.lang === 'en'
+              ? 'Your PC ran into a problem and needs to restart.'
+              : 'Datorn stötte på ett problem och behöver starta om.'}
           </p>
-          <p className="mt-6 text-lg">{copy.bsodBody}</p>
-          <p className="mt-8 text-sm">{copy.stop}</p>
         </div>
-        {showReveal ? <PrankReveal onHome={onHome} /> : null}
-      </div>
+        <PrankReveal onHome={props.onExit} />
+      </main>
     )
   }
 
   return (
-    <div
-      data-testid="update-screen"
-      className="fixed inset-0 z-10 flex flex-col items-center justify-center text-white"
-      style={{
-        fontFamily: 'Segoe UI, sans-serif',
-        cursor: 'none',
-        background:
-          'radial-gradient(1000px 700px at 50% 42%, #1a74c4 0%, #0c5ea8 48%, #084e8c 100%)',
-      }}
-    >
-      <div className="flex gap-3" aria-hidden>
-        {Array.from({ length: 5 }, (_, index) => (
-          <span
-            key={index}
-            className="win-dot h-2.5 w-2.5 rounded-full bg-white"
-            style={{ animationDelay: `${index * 0.14}s` }}
-          />
-        ))}
+    <main className="grid min-h-screen place-items-center bg-[#0078d4] text-white">
+      <div className="w-72">
+        <div className="h-1 overflow-hidden rounded bg-white/30">
+          <div className="h-full bg-white" style={{ width: `${percent}%` }} />
+        </div>
+        <p className="mt-6 text-sm" data-testid="update-percent">
+          {props.lang === 'en' ? 'Working on updates' : 'Arbetar med uppdateringar'} {percent}%
+        </p>
+        <p className="mt-2 text-sm text-white/80">{line}</p>
       </div>
-      <p className="mt-10 text-[1.7rem]">{copy.title}</p>
-      <p className="mt-3 text-lg">
-        {percent}% {copy.complete}
-      </p>
-      <p className="mt-2 text-base opacity-95">{copy.warning}</p>
-      <p className="mt-12 h-6 text-sm opacity-80" data-testid="update-message">
-        {armed ? funny : ''}
-      </p>
-    </div>
+    </main>
   )
 }

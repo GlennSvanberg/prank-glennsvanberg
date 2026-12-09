@@ -1,60 +1,47 @@
 import { useEffect, useRef, useState } from 'react'
 
-import {
-  PrankChrome,
-  PrankReveal,
-  SetupFrame,
-  usePrankSession,
-} from '../session'
+import { screenshotRemoteActions } from '../../remote/catalog'
+import { subscribeCommands } from '../../remote/bus'
+import { RemoteEffects } from '../../remote/effects'
+import { RemoteExtras } from '../../remote/RemoteExtras'
+import { RemoteOffer } from '../../remote/RemoteOffer'
+import { useRemoteHost } from '../../remote/useRemote'
+import { useMultiScreen } from '../multiScreen'
+import { PrankChrome, ScreenSetup, SetupFrame, usePrankSession } from '../session'
 import { drawStill, playScreenEffect } from './effects'
 import type { EffectKind } from './effects'
 
 type EffectChoice = EffectKind | 'random'
 type RandomMode = 'each' | 'escalate'
 
-const EFFECTS: { id: EffectChoice; name: string; text: string }[] = [
-  {
-    id: 'melt',
-    name: 'Smälter',
-    text: 'Pixlarna rinner och droppar nedåt från stället du klickar.',
-  },
-  {
-    id: 'crack',
-    name: 'Spricker',
-    text: 'Glaset spricker ut från klicket, med ett knak.',
-  },
-  {
-    id: 'explode',
-    name: 'Exploderar',
-    text: 'Skärmen går i bitar som flyger iväg.',
-  },
-  {
-    id: 'random',
-    name: 'Slumpa',
-    text: 'Något nytt varje klick, eller en trappa: smälter, spricker, exploderar.',
-  },
+const EFFECTS: { id: EffectChoice; name: string }[] = [
+  { id: 'melt', name: 'Smälter' },
+  { id: 'crack', name: 'Spricker' },
+  { id: 'explode', name: 'Exploderar' },
+  { id: 'random', name: 'Slumpa' },
 ]
 
-function kindFor(
-  choice: EffectChoice,
-  mode: RandomMode,
-  index: number,
-): EffectKind {
-  if (choice === 'melt' || choice === 'crack' || choice === 'explode')
-    return choice
+function kindFor(choice: EffectChoice, mode: RandomMode, index: number): EffectKind {
+  if (choice !== 'random') return choice
   if (mode === 'escalate') {
     const order: EffectKind[] = ['melt', 'crack', 'explode']
-    return order[Math.min(index, order.length - 1)] ?? 'melt'
+    return order[Math.min(index, order.length - 1)]
   }
   const pool: EffectKind[] = ['melt', 'crack', 'explode']
-  return pool[Math.floor(Math.random() * pool.length)] ?? 'melt'
+  return pool[Math.floor(Math.random() * pool.length)]
 }
 
 export function ScreenshotPrank() {
-  const session = usePrankSession(10)
+  const screens = useMultiScreen('prank-screenshot')
+  const session = usePrankSession({ beforeExit: () => screens.closeAll() })
+  const remote = useRemoteHost({
+    prank: 'skarmdump',
+    name: 'Skärmdump',
+    actions: screenshotRemoteActions,
+    onExit: session.exit,
+  })
   const [file, setFile] = useState<File | null>(null)
   const [image, setImage] = useState<HTMLImageElement | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
   const [choice, setChoice] = useState<EffectChoice>('melt')
   const [randomMode, setRandomMode] = useState<RandomMode>('each')
   const [dragging, setDragging] = useState(false)
@@ -65,13 +52,12 @@ export function ScreenshotPrank() {
       const items = event.clipboardData?.items
       if (!items) return
       for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          const pasted = item.getAsFile()
-          if (!pasted) continue
-          event.preventDefault()
-          setFile(pasted)
-          return
-        }
+        if (!item.type.startsWith('image/')) continue
+        const pasted = item.getAsFile()
+        if (!pasted) continue
+        event.preventDefault()
+        setFile(pasted)
+        return
       }
     }
     window.addEventListener('paste', onPaste)
@@ -82,30 +68,30 @@ export function ScreenshotPrank() {
     if (!file) return
     const url = URL.createObjectURL(file)
     const img = new Image()
-    img.onload = () => {
-      setLoadError(null)
-      setImage(img)
-    }
-    img.onerror = () => {
-      setImage(null)
-      setLoadError('Den bilden gick inte att läsa. Prova en PNG eller JPG.')
-    }
+    img.onload = () => setImage(img)
     img.src = url
     return () => URL.revokeObjectURL(url)
   }, [file])
 
+  if (screens.role === 'pending') return null
+  if (screens.role === 'secondary') {
+    return <ScreenshotStage image={null} choice="melt" randomMode="each" screens={screens} secondary />
+  }
+
   return (
     <>
+      <RemoteEffects live={session.phase === 'live'} />
       {session.phase === 'setup' ? (
         <SetupFrame
           kicker="Skärmdump"
           title="Låt skrivbordet gå sönder"
-          lede="Ta en bild av kollegans riktiga skrivbord och visa den i fullskärm, pixel för pixel. Effekten startar där de klickar."
-          delay={session.delay}
-          onDelayChange={session.setDelay}
+          lede="Klistra in skrivbordet. Nästa klick eller tangent efter Start sätter igång effekten."
           canStart={Boolean(image)}
-          disabledReason={image ? undefined : 'Lägg in en skärmdump först.'}
-          onStart={session.start}
+          disabledReason="Lägg in en skärmdump först."
+          onStart={() => {
+            session.start()
+            void screens.launch('/skarmdump', { effect: choice })
+          }}
         >
           <div
             onDragOver={(event) => {
@@ -119,228 +105,188 @@ export function ScreenshotPrank() {
               const dropped = event.dataTransfer.files.item(0)
               if (dropped) setFile(dropped)
             }}
-            className={`rounded-2xl border border-dashed px-4 py-6 text-center ${
-              dragging ? 'border-amber bg-amber/10' : 'border-line'
-            }`}
+            className={`rounded-2xl border border-dashed px-4 py-8 text-center ${dragging ? 'border-amber' : 'border-line'}`}
           >
-            <p className="font-medium">
-              Klistra in med Ctrl+V, eller släpp en bild här.
-            </p>
-            <p className="mt-2 text-sm text-muted">
-              Skärmklipp lägger bilden i urklipp. Win+PrtScn sparar en fil under
-              Bilder/Skärmdumpar som du kan välja nedan. Bilden stannar i den
-              här fliken.
-            </p>
-            <label className="mt-4 inline-flex cursor-pointer rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink">
-              Välj fil
-              <input
-                data-testid="screenshot-file"
-                className="sr-only"
-                type="file"
-                accept="image/*"
-                onChange={(event) => {
-                  const next = event.target.files?.[0]
-                  if (next) setFile(next)
-                }}
-              />
-            </label>
-            {image ? (
-              <img
-                alt="Förhandsvisning av skärmdumpen"
-                src={image.src}
-                className="mx-auto mt-4 max-h-48 rounded-lg border border-line"
-              />
-            ) : null}
-            {loadError ? (
-              <p className="mt-3 text-sm text-coral">{loadError}</p>
-            ) : null}
+            <p>Ctrl+V eller släpp en bild.</p>
+            <input
+              type="file"
+              accept="image/*"
+              className="mt-3"
+              onChange={(event) => {
+                const picked = event.target.files?.item(0)
+                if (picked) setFile(picked)
+              }}
+            />
           </div>
-
-          <fieldset>
-            <legend className="text-sm font-medium">Effekt</legend>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {EFFECTS.map((effect) => (
-                <label
-                  key={effect.id}
-                  className={`cursor-pointer rounded-2xl border px-4 py-3 ${
-                    choice === effect.id
-                      ? 'border-amber bg-amber/10'
-                      : 'border-line'
-                  }`}
-                >
-                  <input
-                    className="sr-only"
-                    type="radio"
-                    name="effect"
-                    value={effect.id}
-                    checked={choice === effect.id}
-                    onChange={() => setChoice(effect.id)}
-                  />
-                  <span className="block font-medium">{effect.name}</span>
-                  <span className="mt-1 block text-sm text-muted">
-                    {effect.text}
-                  </span>
-                </label>
-              ))}
+          {image ? (
+            <img src={image.src} alt="Förhandsvisning" className="max-h-40 rounded-xl" />
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {EFFECTS.map((effect) => (
+              <button
+                key={effect.id}
+                type="button"
+                className={`rounded-full px-3 py-1 text-sm ${choice === effect.id ? 'bg-amber text-ink' : 'bg-ink'}`}
+                onClick={() => setChoice(effect.id)}
+              >
+                {effect.name}
+              </button>
+            ))}
+          </div>
+          {choice === 'random' ? (
+            <div className="flex gap-2 text-sm">
+              <button type="button" onClick={() => setRandomMode('each')}>
+                Varje klick
+              </button>
+              <button type="button" onClick={() => setRandomMode('escalate')}>
+                Trappa
+              </button>
             </div>
-            {choice === 'random' ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {(
-                  [
-                    ['each', 'Slumpa varje klick'],
-                    ['escalate', 'Trappa upp'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setRandomMode(id)}
-                    className={`rounded-full px-3 py-1.5 text-sm ${
-                      randomMode === id
-                        ? 'bg-amber text-ink'
-                        : 'bg-black/30 text-paper'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </fieldset>
+          ) : null}
+          <ScreenSetup screens={screens} path="/skarmdump" extra={{ effect: choice }} />
+          <RemoteOffer
+            enabled={remote.enabled}
+            onEnabled={remote.setEnabled}
+            code={remote.code}
+            url={remote.url}
+            qr={remote.qr}
+            status={remote.status}
+          />
+          <RemoteExtras />
         </SetupFrame>
-      ) : null}
-
-      {session.phase !== 'setup' && image ? (
-        <ScreenshotStage
-          image={image}
-          choice={choice}
-          randomMode={randomMode}
-          armed={session.phase === 'live'}
-          fullscreen={session.fullscreen}
-          onRefull={session.enterFullscreen}
-          onHome={session.exit}
-        />
-      ) : null}
-
-      {session.phase !== 'setup' ? (
-        <PrankChrome
-          phase={session.phase}
-          secondsLeft={session.secondsLeft}
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-        />
-      ) : null}
+      ) : (
+        <ScreenshotStage image={image} choice={choice} randomMode={randomMode} screens={screens} />
+      )}
+      <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
     </>
   )
 }
 
-function ScreenshotStage({
-  image,
-  choice,
-  randomMode,
-  armed,
-  fullscreen,
-  onRefull,
-  onHome,
-}: {
-  image: HTMLImageElement
+function ScreenshotStage(props: {
+  image: HTMLImageElement | null
   choice: EffectChoice
   randomMode: RandomMode
-  armed: boolean
-  fullscreen: boolean
-  onRefull: () => void
-  onHome: () => void
+  screens: ReturnType<typeof useMultiScreen>
+  secondary?: boolean
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sourceRef = useRef<HTMLCanvasElement | null>(null)
-  const stopRef = useRef<(() => void) | null>(null)
-  const clickIndex = useRef(0)
+  const started = useRef(performance.now())
+  const hits = useRef(0)
   const locked = useRef(false)
-  const busy = useRef(false)
-  const [revealed, setRevealed] = useState(false)
-  const dpr = window.devicePixelRatio || 1
+  const stop = useRef<() => void>(() => undefined)
+  const [src, setSrc] = useState<HTMLImageElement | null>(props.image)
 
-  const paintStill = () => {
+  useEffect(() => setSrc(props.image), [props.image])
+
+  useEffect(() => {
+    return props.screens.subscribe((packet) => {
+      if (packet.type !== 'image' || typeof packet.url !== 'string') return
+      const img = new Image()
+      img.onload = () => setSrc(img)
+      img.src = packet.url
+    })
+  }, [props.screens])
+
+  useEffect(() => {
+    if (!src) return
+    const buffer = document.createElement('canvas')
+    buffer.width = src.naturalWidth
+    buffer.height = src.naturalHeight
+    buffer.getContext('2d')?.drawImage(src, 0, 0)
+    sourceRef.current = buffer
+    const view = canvasRef.current
+    if (!view) return
+    const dpr = window.devicePixelRatio || 1
+    view.width = src.naturalWidth
+    view.height = src.naturalHeight
+    view.style.width = `${src.naturalWidth / dpr}px`
+    view.style.height = `${src.naturalHeight / dpr}px`
+    drawStill(view, buffer)
+    if (!props.secondary) {
+      props.screens.post({ type: 'image', url: buffer.toDataURL('image/jpeg', 0.7) })
+    }
+  }, [src, props.secondary, props.screens])
+
+  function run(kind: EffectKind, x: number, y: number) {
     const canvas = canvasRef.current
     const source = sourceRef.current
     if (!canvas || !source) return
-    drawStill(canvas, source)
+    if (props.choice !== 'random' && locked.current) return
+    if (props.choice !== 'random') locked.current = true
+    stop.current()
+    stop.current = playScreenEffect({
+      canvas,
+      source,
+      kind,
+      clickX: x,
+      clickY: y,
+      onDone: () => undefined,
+    })
+  }
+
+  function trigger(kind: EffectKind, x: number, y: number) {
+    run(kind, x, y)
+    props.screens.post({ type: 'effect', kind, x, y })
   }
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    canvas.width = image.naturalWidth
-    canvas.height = image.naturalHeight
-    const source = document.createElement('canvas')
-    source.width = canvas.width
-    source.height = canvas.height
-    const sourceCtx = source.getContext('2d')
-    if (!sourceCtx) return
-    sourceCtx.drawImage(image, 0, 0)
-    sourceRef.current = source
-    drawStill(canvas, source)
-    return () => stopRef.current?.()
-  }, [image])
+    return props.screens.subscribe((packet) => {
+      if (packet.type !== 'effect') return
+      if (packet.kind !== 'melt' && packet.kind !== 'crack' && packet.kind !== 'explode') return
+      run(packet.kind, Number(packet.x) || 0, Number(packet.y) || 0)
+    })
+  }, [props.screens])
 
-  const replay = () => {
-    stopRef.current?.()
-    stopRef.current = null
-    busy.current = false
-    locked.current = false
-    clickIndex.current = 0
-    setRevealed(false)
-    paintStill()
-  }
+  useEffect(() => {
+    return subscribeCommands((command) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const x = canvas.width / 2
+      const y = canvas.height / 2
+      if (command.id === 'melt' || command.id === 'crack' || command.id === 'explode') {
+        trigger(command.id, x, y)
+      } else if (command.id === 'reset') {
+        locked.current = false
+        const source = sourceRef.current
+        if (source) drawStill(canvas, source)
+        stop.current()
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    const go = (x: number, y: number) => {
+      if (performance.now() - started.current < 300) return
+      const kind = kindFor(props.choice, props.randomMode, hits.current)
+      hits.current += 1
+      trigger(kind, x, y)
+    }
+    const onPointer = (event: PointerEvent) => {
+      const canvas = canvasRef.current
+      if (!canvas) return
+      const rect = canvas.getBoundingClientRect()
+      const x = ((event.clientX - rect.left) / rect.width) * canvas.width
+      const y = ((event.clientY - rect.top) / rect.height) * canvas.height
+      go(x, y)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') return
+      if (event.ctrlKey && event.shiftKey && event.key === 'Backspace') return
+      const canvas = canvasRef.current
+      go(canvas ? canvas.width / 2 : 0, canvas ? canvas.height / 2 : 0)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [props.choice, props.randomMode])
 
   return (
-    <div
-      className="fixed inset-0 z-10 overflow-hidden bg-black"
-      style={{ cursor: 'default' }}
-    >
-      <canvas
-        ref={canvasRef}
-        data-testid="desktop-canvas"
-        style={{
-          width: image.naturalWidth / dpr,
-          height: image.naturalHeight / dpr,
-          display: 'block',
-        }}
-        onPointerDown={(event) => {
-          if (!armed || busy.current || locked.current) {
-            if (!fullscreen) onRefull()
-            return
-          }
-          if (!fullscreen) onRefull()
-          const canvas = canvasRef.current
-          const source = sourceRef.current
-          if (!canvas || !source) return
-          const rect = canvas.getBoundingClientRect()
-          const x = ((event.clientX - rect.left) / rect.width) * canvas.width
-          const y = ((event.clientY - rect.top) / rect.height) * canvas.height
-          const kind = kindFor(choice, randomMode, clickIndex.current)
-          clickIndex.current += 1
-          busy.current = true
-          stopRef.current = playScreenEffect({
-            canvas,
-            source,
-            kind,
-            clickX: x,
-            clickY: y,
-            onDone: () => {
-              busy.current = false
-              setRevealed(true)
-              const single =
-                choice === 'melt' || choice === 'crack' || choice === 'explode'
-              if (single || (randomMode === 'escalate' && kind === 'explode')) {
-                locked.current = true
-              }
-            },
-          })
-        }}
-      />
-      {revealed ? <PrankReveal onHome={onHome} onAgain={replay} /> : null}
-    </div>
+    <main className="min-h-screen bg-black">
+      <canvas ref={canvasRef} className="block" />
+    </main>
   )
 }

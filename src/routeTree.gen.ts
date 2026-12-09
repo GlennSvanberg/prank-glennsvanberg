@@ -11,8 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChattRouteImport } from './routes/chatt'
+import { Route as HejaklackenRouteImport } from './routes/hejaklacken'
 import { Route as SkarmdumpRouteImport } from './routes/skarmdump'
+import { Route as StangRouteImport } from './routes/stang'
 import { Route as UppdateringRouteImport } from './routes/uppdatering'
+import { Route as RemoteIdRouteImport } from './routes/remote.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,9 +27,19 @@ const ChattRoute = ChattRouteImport.update({
   path: '/chatt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HejaklackenRoute = HejaklackenRouteImport.update({
+  id: '/hejaklacken',
+  path: '/hejaklacken',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SkarmdumpRoute = SkarmdumpRouteImport.update({
   id: '/skarmdump',
   path: '/skarmdump',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StangRoute = StangRouteImport.update({
+  id: '/stang',
+  path: '/stang',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UppdateringRoute = UppdateringRouteImport.update({
@@ -34,39 +47,78 @@ const UppdateringRoute = UppdateringRouteImport.update({
   path: '/uppdatering',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RemoteIdRoute = RemoteIdRouteImport.update({
+  id: '/remote/$id',
+  path: '/remote/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chatt': typeof ChattRoute
+  '/hejaklacken': typeof HejaklackenRoute
   '/skarmdump': typeof SkarmdumpRoute
+  '/stang': typeof StangRoute
   '/uppdatering': typeof UppdateringRoute
+  '/remote/$id': typeof RemoteIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chatt': typeof ChattRoute
+  '/hejaklacken': typeof HejaklackenRoute
   '/skarmdump': typeof SkarmdumpRoute
+  '/stang': typeof StangRoute
   '/uppdatering': typeof UppdateringRoute
+  '/remote/$id': typeof RemoteIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chatt': typeof ChattRoute
+  '/hejaklacken': typeof HejaklackenRoute
   '/skarmdump': typeof SkarmdumpRoute
+  '/stang': typeof StangRoute
   '/uppdatering': typeof UppdateringRoute
+  '/remote/$id': typeof RemoteIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/chatt' | '/skarmdump' | '/uppdatering'
+  fullPaths:
+    | '/'
+    | '/chatt'
+    | '/hejaklacken'
+    | '/skarmdump'
+    | '/stang'
+    | '/uppdatering'
+    | '/remote/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/chatt' | '/skarmdump' | '/uppdatering'
-  id: '__root__' | '/' | '/chatt' | '/skarmdump' | '/uppdatering'
+  to:
+    | '/'
+    | '/chatt'
+    | '/hejaklacken'
+    | '/skarmdump'
+    | '/stang'
+    | '/uppdatering'
+    | '/remote/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/chatt'
+    | '/hejaklacken'
+    | '/skarmdump'
+    | '/stang'
+    | '/uppdatering'
+    | '/remote/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChattRoute: typeof ChattRoute
+  HejaklackenRoute: typeof HejaklackenRoute
   SkarmdumpRoute: typeof SkarmdumpRoute
+  StangRoute: typeof StangRoute
   UppdateringRoute: typeof UppdateringRoute
+  RemoteIdRoute: typeof RemoteIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -85,11 +137,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChattRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hejaklacken': {
+      id: '/hejaklacken'
+      path: '/hejaklacken'
+      fullPath: '/hejaklacken'
+      preLoaderRoute: typeof HejaklackenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/skarmdump': {
       id: '/skarmdump'
       path: '/skarmdump'
       fullPath: '/skarmdump'
       preLoaderRoute: typeof SkarmdumpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stang': {
+      id: '/stang'
+      path: '/stang'
+      fullPath: '/stang'
+      preLoaderRoute: typeof StangRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/uppdatering': {
@@ -99,14 +165,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UppdateringRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/remote/$id': {
+      id: '/remote/$id'
+      path: '/remote/$id'
+      fullPath: '/remote/$id'
+      preLoaderRoute: typeof RemoteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChattRoute: ChattRoute,
+  HejaklackenRoute: HejaklackenRoute,
   SkarmdumpRoute: SkarmdumpRoute,
+  StangRoute: StangRoute,
   UppdateringRoute: UppdateringRoute,
+  RemoteIdRoute: RemoteIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
