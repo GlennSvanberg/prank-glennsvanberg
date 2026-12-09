@@ -53,6 +53,7 @@ export const chatRemoteActions: RemoteAction[] = [
 ]
 
 export const screenshotRemoteActions: RemoteAction[] = [
+  { id: 'fire', label: 'Utlös nu', mode: foreground },
   { id: 'melt', label: 'Smält nu', mode: foreground },
   { id: 'crack', label: 'Sprick nu', mode: foreground },
   { id: 'explode', label: 'Explodera nu', mode: foreground },
@@ -60,6 +61,7 @@ export const screenshotRemoteActions: RemoteAction[] = [
 ]
 
 export const updateRemoteActions: RemoteAction[] = [
+  { id: 'fire', label: 'Utlös nu', mode: foreground },
   { id: 'percent99', label: 'Hoppa till 99 %', mode: foreground },
   { id: 'bsod', label: 'BSOD nu', mode: foreground },
   { id: 'restart', label: 'Starta om', mode: foreground },
@@ -68,6 +70,10 @@ export const updateRemoteActions: RemoteAction[] = [
 export const stangRemoteActions: RemoteAction[] = [
   { id: 'move', label: 'Flytta knappen', mode: foreground },
   { id: 'freeze', label: 'Frys (klickbar 2 s)', mode: foreground },
+]
+
+export const jumpscareRemoteActions: RemoteAction[] = [
+  { id: 'scare', label: 'Jumpscare nu', mode: foreground },
 ]
 
 export const hejaRemoteActions: RemoteAction[] = [

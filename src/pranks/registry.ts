@@ -1,6 +1,7 @@
 import {
   chatRemoteActions,
   hejaRemoteActions,
+  jumpscareRemoteActions,
   screenshotRemoteActions,
   stangRemoteActions,
   updateRemoteActions,
@@ -13,6 +14,8 @@ export type PrankRoute =
   | '/uppdatering'
   | '/stang'
   | '/hejaklacken'
+  | '/jumpscare'
+  | '/pushnotis'
 
 export type PrankDefinition = {
   id: string
@@ -42,6 +45,14 @@ export const pranks: PrankDefinition[] = [
   },
   { id: 'stang', to: '/stang', name: 'Stängknappen', category: 'Skärm', remote: stangRemoteActions },
   {
+    id: 'jumpscare',
+    to: '/jumpscare',
+    name: 'Jumpscare',
+    category: 'Skärm',
+    remote: jumpscareRemoteActions,
+  },
+  { id: 'pushnotis', to: '/pushnotis', name: 'Pushnotis', category: 'Notiser', remote: [] },
+  {
     id: 'hejaklacken',
     to: '/hejaklacken',
     name: 'Hejaklacken',
@@ -50,4 +61,4 @@ export const pranks: PrankDefinition[] = [
   },
 ]
 
-export const prankCategories = ['Teams', 'Skärm', 'Rummet'] as const
+export const prankCategories = ['Teams', 'Skärm', 'Rummet', 'Notiser'] as const

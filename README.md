@@ -1,18 +1,20 @@
 # Prank
 
-Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.se). Glenn opens a prank on a colleague's computer, presses **Starta**, and leaves. The page stays in the browser. There is no backend, no account, no upload, and no tracking.
+Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.se). Glenn opens a prank on a colleague's computer, presses **Starta**, and leaves. The page stays in the browser. There is no account and no tracking. Everything except **Pushnotis** stays on the computer. Pushnotis uses a server only to forward a Web Push message.
 
 ## Pranks
 
 | Route | What happens |
 | --- | --- |
 | `/` | The word Prank, then categories. Each card is only a short name. |
-| `/teams` | A popped-out Teams chat. `/chatt` redirects here. History is already on screen; the first move starts new messages. |
-| `/skarmdump` | A pasted screenshot, shown 1:1. The next click or key melts, cracks, or explodes it. |
-| `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. |
+| `/teams` | A maximized Teams chat. `/chatt` redirects here. History is already on screen; the first move starts new messages. |
+| `/skarmdump` | A pasted screenshot, shown 1:1. An utlösare chooses when it melts, cracks, or explodes. |
+| `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. Same utlösare, including the blue screen. |
 | `/stang` | A black screen and a close button that slips away. |
+| `/jumpscare` | Fullscreen wait, then a cartoon face or your own picture, a yell, and a calm emoji. |
 | `/hejaklacken` | The webcam watches body language and plays sounds while the tab sits in the background. |
-| `/remote/:id` | The phone. It follows the mode the computer is in. |
+| `/pushnotis` | A Chrome notification that still arrives after the tab is closed. The phone page is `/pushnotis/remote`. |
+| `/remote/:id` | The phone for the live pranks. It follows the mode the computer is in. |
 
 **Esc** only leaves fullscreen. The secret exit on the fullscreen pranks is **Ctrl + Shift + Backspace**. Hejaklacken ends when the tab is closed.
 
@@ -82,11 +84,22 @@ const script: ChatScript = {
 export default script
 ```
 
-`sender` is the name in the header. `history` is already in the thread when the prank starts. `messages` arrive after the first mouse move, key, or touch: about 1–2 seconds until the first one, then 2–5 seconds between messages and 1–2.5 seconds of typing (shorter when the line is short). `delayMs` on a message replaces that pause.
+`sender` is the script's name on the setup buttons. The chat itself uses the **Avsändare** field, which starts as Anna Lindqvist. `history` is already in the thread when the prank starts. `messages` arrive after the first mouse move, key, or touch: about 1–2 seconds until the first one, then 2–5 seconds between messages and 1–2.5 seconds of typing (shorter when the line is short). `delayMs` on a message replaces that pause.
 
 The setup field **Tidigare konversation** is already filled with the selected script's history, so Start works without typing anything. One message per line. Start a line with `>` for the colleague's own messages (shown on the right as "Du"). An optional time goes first, for example `[igår 16:42]` or `[mån 09:15]`. Lines without a time get plausible times earlier today. The thread inserts Teams' date separators ("Igår", "Idag", or the weekday) on its own. If the field is emptied, the script's default history is used. The sender name is the only thing you need to change when you want a different name.
 
 The phone can also append a history line with **Lägg i historiken**, using the same one-line format.
+
+## Utlösare
+
+Skärmdump, Uppdatering (including the blue screen), and Jumpscare share **Utlösare** in setup.
+
+- **Direkt** keeps the old timing. Skärmdump still waits for the next click or key. Uppdatering and Jumpscare start as soon as the page is fullscreen.
+- **När han låser upp datorn** asks for the Idle Detection API inside the Start click. The page is already fullscreen, showing the screenshot or black. When `screenState` goes from locked to unlocked it waits about two seconds, then the effect starts. Setup says: start, press Win+L, leave.
+- **När han kommer tillbaka** uses `userState` from idle to active. The threshold is 1–10 minutes. If the API is missing or permission is denied, the fallback is: no mouse or key on the page for that many minutes, then the first movement.
+- **Från fjärrkontrollen** waits for **Utlös nu** or **Jumpscare nu**.
+
+Fullscreen cannot start without a gesture, so Start always enters fullscreen and the page waits there. Setup shows whether IdleDetector exists and whether permission is already granted or denied.
 
 ## Several screens
 
@@ -94,6 +107,12 @@ The phone can also append a history line with **Lägg i historiken**, using the 
 
 ## Sounds
 
-The soundboard (fart, burp, yawn, laugh, applause, "nej nej nej", cat, phone, error ding, USB in/out, ringing) is synthesized in `src/remote/sounds.ts`. Hejaklacken's wav files are generated by `scripts/make-sounds.mjs`. Both are original and released as CC0. They are not recordings from Windows or Teams. The Teams call button embeds the public YouTube film after **Svara**; the ringtone itself is the synthesized one.
+The soundboard (fart, burp, yawn, laugh, applause, "nej nej nej", cat, phone, error ding, USB in/out, ringing) is synthesized in `src/remote/sounds.ts`. Hejaklacken's wav files are generated by `scripts/make-sounds.mjs`. The jumpscare yell and air horn are synthesized in `src/pranks/audio.ts`. All of these are original and released as CC0. They are not recordings from Windows or Teams. The Teams call button embeds the public YouTube film after **Svara**; the ringtone itself is the synthesized one.
+
+## Pushnotis
+
+`/pushnotis` registers `/sw.js` and subscribes with the public VAPID key. The subscription is encoded into `/pushnotis/remote#…`. The phone saves it in `localStorage` under a name. **Skicka notis** POSTs to `/api/push`, which uses `web-push` and the private key.
+
+Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the host environment. The private key stays on the server. Do not put it in the repository. The endpoint must be a known push service (`fcm.googleapis.com`, `*.notify.windows.com`, `updates.push.services.mozilla.com`, or `web.push.apple.com`). Each subscription can receive one message every five seconds. Chrome is the name on the notification. Icons in `public/push` are simple stand-ins, not Microsoft's logos.
 
 MediaPipe's pose and face models sit in `public/models` and the wasm runtime in `public/mediapipe`, so the camera prank does not fetch them at runtime. Nothing from the camera is uploaded.

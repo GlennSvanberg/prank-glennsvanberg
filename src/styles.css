@@ -117,8 +117,8 @@ textarea {
 }
 
 .teams-pop {
-  --tp-title: #5b5fc7;
-  --tp-title-text: #ffffff;
+  --tp-title: #f3f3f3;
+  --tp-title-text: #1a1a1a;
   --tp-header: #ffffff;
   --tp-bg: #ffffff;
   --tp-text: #242424;
@@ -128,11 +128,9 @@ textarea {
   --tp-out: #e8ebfa;
   --tp-compose: #ffffff;
   --tp-icon: #424242;
-  --tp-desktop: #d4d4d4;
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  background: var(--tp-desktop);
+  height: 100vh;
+  overflow: hidden;
+  background: var(--tp-bg);
   color: var(--tp-text);
   font-family: 'Segoe UI', 'Segoe UI Variable Text', sans-serif;
   font-size: 14px;
@@ -141,30 +139,42 @@ textarea {
 
 .teams-window {
   display: flex;
-  width: min(560px, calc(100vw - 32px));
-  height: min(720px, calc(100vh - 32px));
+  width: 100%;
+  height: 100%;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  border-radius: 8px;
   background: var(--tp-bg);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
 }
 
 .teams-titlebar {
+  position: relative;
   display: flex;
   height: 32px;
   flex: none;
   align-items: center;
-  justify-content: space-between;
-  padding-left: 12px;
+  border-bottom: 1px solid var(--tp-line);
   background: var(--tp-title);
   color: var(--tp-title-text);
   font-size: 12px;
+  font-weight: 400;
 }
 
-.teams-titlebar-name {
+.teams-logo {
+  width: 16px;
+  height: 16px;
+  margin-left: 10px;
+  flex: none;
+}
+
+.teams-caption {
+  position: absolute;
+  left: 92px;
+  right: 150px;
   overflow: hidden;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -172,54 +182,67 @@ textarea {
 .teams-window-buttons {
   display: flex;
   height: 100%;
+  margin-left: auto;
 }
 
-.teams-window-buttons i {
+.teams-window-buttons button {
+  display: grid;
   width: 46px;
   height: 32px;
-  background: linear-gradient(var(--tp-title-text), var(--tp-title-text)) center / 10px 1px no-repeat;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
 }
 
-.teams-window-buttons .is-max {
-  background: linear-gradient(var(--tp-title-text), var(--tp-title-text)) center / 10px 10px no-repeat;
-  box-shadow: inset 0 0 0 1px transparent;
-  background-image: none;
-  position: relative;
-}
-
-.teams-window-buttons .is-max::before {
-  content: '';
-  position: absolute;
-  top: 10px;
-  left: 17px;
+.teams-window-buttons svg {
   width: 10px;
   height: 10px;
-  border: 1px solid var(--tp-title-text);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.teams-window-buttons button:hover {
+  background: rgba(0, 0, 0, 0.06);
 }
 
 .teams-window-buttons .is-close:hover {
-  background-color: #c42b1c;
+  background: #c42b1c;
+  color: #fff;
 }
 
 .teams-person {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px 4px 16px;
+  gap: 12px;
+  padding: 12px 20px 4px;
 }
 
 .teams-avatar {
   position: relative;
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   flex: none;
   place-items: center;
+  overflow: hidden;
   border-radius: 50%;
-  background: #5b5fc7;
   color: #fff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+}
+
+.teams-avatar-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.teams-avatar strong {
+  position: relative;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .teams-avatar span {
@@ -237,8 +260,9 @@ textarea {
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -265,15 +289,16 @@ textarea {
 
 .teams-tabs {
   display: flex;
-  gap: 18px;
-  padding: 0 16px;
+  gap: 20px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--tp-line);
   font-size: 14px;
 }
 
 .teams-tabs span {
-  padding: 8px 0 6px;
+  padding: 10px 0 8px;
   color: var(--tp-muted);
+  font-weight: 400;
 }
 
 .teams-tabs .is-on {
@@ -288,7 +313,7 @@ textarea {
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
-  padding: 8px 16px 12px;
+  padding: 12px 24px 16px;
   background: var(--tp-bg);
 }
 
@@ -300,17 +325,18 @@ textarea {
   text-align: center;
 }
 
-.teams-thread article {
-  max-width: 78%;
-  margin-top: 8px;
-}
-
-.teams-thread article.is-them {
+.teams-msg {
+  display: flex;
+  max-width: 70%;
+  flex-direction: column;
+  align-items: flex-start;
   align-self: flex-start;
+  margin-top: 10px;
 }
 
-.teams-thread article.is-me {
+.teams-msg.is-me {
   align-self: flex-end;
+  align-items: flex-end;
 }
 
 .teams-meta {
@@ -320,7 +346,7 @@ textarea {
   line-height: 16px;
 }
 
-.teams-thread article.is-me .teams-meta {
+.teams-msg.is-me .teams-meta {
   text-align: right;
 }
 
@@ -331,9 +357,12 @@ textarea {
 }
 
 .teams-bubble {
+  width: fit-content;
+  max-width: 100%;
   border-radius: 4px;
-  padding: 8px 12px;
+  padding: 6px 12px;
   font-size: 14px;
+  font-weight: 400;
   line-height: 20px;
   white-space: pre-wrap;
 }
@@ -390,7 +419,7 @@ textarea {
 }
 
 .teams-compose {
-  margin: 0 16px 12px;
+  margin: 0 20px 16px;
   border: 1px solid var(--tp-line);
   border-radius: 6px;
   background: var(--tp-compose);
@@ -459,11 +488,15 @@ textarea {
     --tp-out: #2f2f4a;
     --tp-compose: #292929;
     --tp-icon: #d6d6d6;
-    --tp-desktop: #0e0e0e;
   }
 
-  .teams-window {
-    border-color: #2a2a2a;
+  .teams-window-buttons button:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .teams-window-buttons .is-close:hover {
+    background: #c42b1c;
+    color: #fff;
   }
 }
 
@@ -495,4 +528,56 @@ textarea {
 
 .stang-close:hover {
   background-color: #b71c1c;
+}
+
+.jumpscare {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background: #000;
+}
+
+.jumpscare-still {
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  background: #000;
+}
+
+.jumpscare-hit {
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  animation: jumpscare-in 0.16s ease-out both, jumpscare-shake 0.07s linear 0.16s 10;
+}
+
+.jumpscare-calm {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: #fffdf8;
+}
+
+.jumpscare-calm p {
+  position: absolute;
+  font-size: 8rem;
+}
+
+@keyframes jumpscare-in {
+  from {
+    transform: scale(0.15);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes jumpscare-shake {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+  50% {
+    transform: translateX(-14px) scale(1.04);
+  }
 }

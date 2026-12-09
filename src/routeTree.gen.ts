@@ -12,10 +12,16 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ChattRouteImport } from './routes/chatt'
 import { Route as HejaklackenRouteImport } from './routes/hejaklacken'
+import { Route as JumpscareRouteImport } from './routes/jumpscare'
+import { Route as PushnotisRouteImport } from './routes/pushnotis'
 import { Route as SkarmdumpRouteImport } from './routes/skarmdump'
 import { Route as StangRouteImport } from './routes/stang'
 import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as UppdateringRouteImport } from './routes/uppdatering'
+import { Route as ApiPushRouteImport } from './routes/api/push'
+import { Route as ApiVapidRouteImport } from './routes/api/vapid'
+import { Route as PushnotisRemoteRouteImport } from './routes/pushnotis.remote'
+import { Route as PushnotisVisasRouteImport } from './routes/pushnotis.visas'
 import { Route as RemoteIdRouteImport } from './routes/remote.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -31,6 +37,16 @@ const ChattRoute = ChattRouteImport.update({
 const HejaklackenRoute = HejaklackenRouteImport.update({
   id: '/hejaklacken',
   path: '/hejaklacken',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JumpscareRoute = JumpscareRouteImport.update({
+  id: '/jumpscare',
+  path: '/jumpscare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PushnotisRoute = PushnotisRouteImport.update({
+  id: '/pushnotis',
+  path: '/pushnotis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SkarmdumpRoute = SkarmdumpRouteImport.update({
@@ -53,6 +69,26 @@ const UppdateringRoute = UppdateringRouteImport.update({
   path: '/uppdatering',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPushRoute = ApiPushRouteImport.update({
+  id: '/api/push',
+  path: '/api/push',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVapidRoute = ApiVapidRouteImport.update({
+  id: '/api/vapid',
+  path: '/api/vapid',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PushnotisRemoteRoute = PushnotisRemoteRouteImport.update({
+  id: '/remote',
+  path: '/remote',
+  getParentRoute: () => PushnotisRoute,
+} as any)
+const PushnotisVisasRoute = PushnotisVisasRouteImport.update({
+  id: '/visas',
+  path: '/visas',
+  getParentRoute: () => PushnotisRoute,
+} as any)
 const RemoteIdRoute = RemoteIdRouteImport.update({
   id: '/remote/$id',
   path: '/remote/$id',
@@ -63,20 +99,32 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chatt': typeof ChattRoute
   '/hejaklacken': typeof HejaklackenRoute
+  '/jumpscare': typeof JumpscareRoute
+  '/pushnotis': typeof PushnotisRouteWithChildren
   '/skarmdump': typeof SkarmdumpRoute
   '/stang': typeof StangRoute
   '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
+  '/api/push': typeof ApiPushRoute
+  '/api/vapid': typeof ApiVapidRoute
+  '/pushnotis/remote': typeof PushnotisRemoteRoute
+  '/pushnotis/visas': typeof PushnotisVisasRoute
   '/remote/$id': typeof RemoteIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/chatt': typeof ChattRoute
   '/hejaklacken': typeof HejaklackenRoute
+  '/jumpscare': typeof JumpscareRoute
+  '/pushnotis': typeof PushnotisRouteWithChildren
   '/skarmdump': typeof SkarmdumpRoute
   '/stang': typeof StangRoute
   '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
+  '/api/push': typeof ApiPushRoute
+  '/api/vapid': typeof ApiVapidRoute
+  '/pushnotis/remote': typeof PushnotisRemoteRoute
+  '/pushnotis/visas': typeof PushnotisVisasRoute
   '/remote/$id': typeof RemoteIdRoute
 }
 export interface FileRoutesById {
@@ -84,10 +132,16 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/chatt': typeof ChattRoute
   '/hejaklacken': typeof HejaklackenRoute
+  '/jumpscare': typeof JumpscareRoute
+  '/pushnotis': typeof PushnotisRouteWithChildren
   '/skarmdump': typeof SkarmdumpRoute
   '/stang': typeof StangRoute
   '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
+  '/api/push': typeof ApiPushRoute
+  '/api/vapid': typeof ApiVapidRoute
+  '/pushnotis/remote': typeof PushnotisRemoteRoute
+  '/pushnotis/visas': typeof PushnotisVisasRoute
   '/remote/$id': typeof RemoteIdRoute
 }
 export interface FileRouteTypes {
@@ -96,30 +150,48 @@ export interface FileRouteTypes {
     | '/'
     | '/chatt'
     | '/hejaklacken'
+    | '/jumpscare'
+    | '/pushnotis'
     | '/skarmdump'
     | '/stang'
     | '/teams'
     | '/uppdatering'
+    | '/api/push'
+    | '/api/vapid'
+    | '/pushnotis/remote'
+    | '/pushnotis/visas'
     | '/remote/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/chatt'
     | '/hejaklacken'
+    | '/jumpscare'
+    | '/pushnotis'
     | '/skarmdump'
     | '/stang'
     | '/teams'
     | '/uppdatering'
+    | '/api/push'
+    | '/api/vapid'
+    | '/pushnotis/remote'
+    | '/pushnotis/visas'
     | '/remote/$id'
   id:
     | '__root__'
     | '/'
     | '/chatt'
     | '/hejaklacken'
+    | '/jumpscare'
+    | '/pushnotis'
     | '/skarmdump'
     | '/stang'
     | '/teams'
     | '/uppdatering'
+    | '/api/push'
+    | '/api/vapid'
+    | '/pushnotis/remote'
+    | '/pushnotis/visas'
     | '/remote/$id'
   fileRoutesById: FileRoutesById
 }
@@ -127,10 +199,14 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChattRoute: typeof ChattRoute
   HejaklackenRoute: typeof HejaklackenRoute
+  JumpscareRoute: typeof JumpscareRoute
+  PushnotisRoute: typeof PushnotisRouteWithChildren
   SkarmdumpRoute: typeof SkarmdumpRoute
   StangRoute: typeof StangRoute
   TeamsRoute: typeof TeamsRoute
   UppdateringRoute: typeof UppdateringRoute
+  ApiPushRoute: typeof ApiPushRoute
+  ApiVapidRoute: typeof ApiVapidRoute
   RemoteIdRoute: typeof RemoteIdRoute
 }
 
@@ -155,6 +231,20 @@ declare module '@tanstack/react-router' {
       path: '/hejaklacken'
       fullPath: '/hejaklacken'
       preLoaderRoute: typeof HejaklackenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jumpscare': {
+      id: '/jumpscare'
+      path: '/jumpscare'
+      fullPath: '/jumpscare'
+      preLoaderRoute: typeof JumpscareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pushnotis': {
+      id: '/pushnotis'
+      path: '/pushnotis'
+      fullPath: '/pushnotis'
+      preLoaderRoute: typeof PushnotisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/skarmdump': {
@@ -185,6 +275,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UppdateringRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/push': {
+      id: '/api/push'
+      path: '/api/push'
+      fullPath: '/api/push'
+      preLoaderRoute: typeof ApiPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vapid': {
+      id: '/api/vapid'
+      path: '/api/vapid'
+      fullPath: '/api/vapid'
+      preLoaderRoute: typeof ApiVapidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pushnotis/remote': {
+      id: '/pushnotis/remote'
+      path: '/remote'
+      fullPath: '/pushnotis/remote'
+      preLoaderRoute: typeof PushnotisRemoteRouteImport
+      parentRoute: typeof PushnotisRoute
+    }
+    '/pushnotis/visas': {
+      id: '/pushnotis/visas'
+      path: '/visas'
+      fullPath: '/pushnotis/visas'
+      preLoaderRoute: typeof PushnotisVisasRouteImport
+      parentRoute: typeof PushnotisRoute
+    }
     '/remote/$id': {
       id: '/remote/$id'
       path: '/remote/$id'
@@ -195,14 +313,32 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface PushnotisRouteChildren {
+  PushnotisRemoteRoute: typeof PushnotisRemoteRoute
+  PushnotisVisasRoute: typeof PushnotisVisasRoute
+}
+
+const PushnotisRouteChildren: PushnotisRouteChildren = {
+  PushnotisRemoteRoute: PushnotisRemoteRoute,
+  PushnotisVisasRoute: PushnotisVisasRoute,
+}
+
+const PushnotisRouteWithChildren = PushnotisRoute._addFileChildren(
+  PushnotisRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChattRoute: ChattRoute,
   HejaklackenRoute: HejaklackenRoute,
+  JumpscareRoute: JumpscareRoute,
+  PushnotisRoute: PushnotisRouteWithChildren,
   SkarmdumpRoute: SkarmdumpRoute,
   StangRoute: StangRoute,
   TeamsRoute: TeamsRoute,
   UppdateringRoute: UppdateringRoute,
+  ApiPushRoute: ApiPushRoute,
+  ApiVapidRoute: ApiVapidRoute,
   RemoteIdRoute: RemoteIdRoute,
 }
 export const routeTree = rootRouteImport

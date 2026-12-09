@@ -131,6 +131,44 @@ export function playShatter() {
   }
 }
 
+/** Cartoon yell plus a short air horn. Volume is 0–1. */
+export function playScream(volume: number) {
+  const ctx = getAudioContext()
+  const now = ctx.currentTime
+  const peak = Math.min(0.9, Math.max(0, volume))
+  const yell = ctx.createOscillator()
+  const yellGain = envGain(ctx, now, peak * 0.35, 0.7)
+  yell.type = 'sawtooth'
+  yell.frequency.setValueAtTime(520, now)
+  yell.frequency.linearRampToValueAtTime(880, now + 0.12)
+  yell.frequency.exponentialRampToValueAtTime(180, now + 0.65)
+  yell.connect(yellGain)
+  yellGain.connect(ctx.destination)
+  yell.start(now)
+  yell.stop(now + 0.7)
+
+  const noise = ctx.createBufferSource()
+  noise.buffer = noiseBuffer(ctx, 0.45)
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.frequency.value = 1400
+  const noiseGain = envGain(ctx, now, peak * 0.2, 0.4)
+  noise.connect(filter)
+  filter.connect(noiseGain)
+  noiseGain.connect(ctx.destination)
+  noise.start(now)
+
+  const horn = ctx.createOscillator()
+  const hornGain = envGain(ctx, now + 0.05, peak * 0.28, 0.45)
+  horn.type = 'square'
+  horn.frequency.setValueAtTime(440, now + 0.05)
+  horn.frequency.setValueAtTime(554, now + 0.22)
+  horn.connect(hornGain)
+  hornGain.connect(ctx.destination)
+  horn.start(now + 0.05)
+  horn.stop(now + 0.55)
+}
+
 export function playBsod() {
   const ctx = getAudioContext()
   const now = ctx.currentTime

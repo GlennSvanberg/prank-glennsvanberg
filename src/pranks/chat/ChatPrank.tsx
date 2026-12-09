@@ -14,6 +14,20 @@ import { pickReply } from './replies'
 import type { ChatLine, ShownMessage } from './types'
 
 const scripts = loadChatScripts()
+const DEFAULT_SENDER = 'Anna Lindqvist'
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase()
+}
+
+function avatarHue(name: string) {
+  let hash = 0
+  for (const char of name) hash = (hash * 33 + char.charCodeAt(0)) % 360
+  return hash
+}
 
 function clock(date = new Date()) {
   return date.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
@@ -40,11 +54,11 @@ export function ChatPrank() {
   })
   const first = scripts[0]
   const [scriptId, setScriptId] = useState(first.id)
-  const [sender, setSender] = useState(first.sender)
+  const [sender, setSender] = useState(DEFAULT_SENDER)
   const [draft, setDraft] = useState(first.messages.map((line) => line.text).join('\n'))
   const [historyDraft, setHistoryDraft] = useState(formatHistory(first.history ?? []))
   const selected = scripts.find((script) => script.id === scriptId) ?? first
-  const name = sender.trim() || selected.sender
+  const name = sender.trim() || DEFAULT_SENDER
   const lines: ChatLine[] = draft.trim()
     ? draft
         .split('\n')
@@ -63,7 +77,7 @@ export function ChatPrank() {
         <SetupFrame
           kicker="Teams"
           title="Ett fönster som bara pratar"
-          lede="Ett utbrutet Teams-fönster. Historiken och manuset är redan ifyllda. Starta räcker. Bara namnet behöver ändras om du vill."
+          lede="Ett maximerat Teams-fönster. Historiken och manuset är redan ifyllda. Starta räcker. Bara namnet behöver ändras om du vill."
           canStart
           onStart={session.start}
         >
@@ -75,6 +89,10 @@ export function ChatPrank() {
               onChange={(event) => setSender(event.target.value)}
             />
           </label>
+          <p className="text-xs text-muted">
+            Namnet i chatten. Manusnamnet syns bara på knapparna här. Tömmer du fältet
+            används Anna Lindqvist.
+          </p>
           <div className="flex flex-wrap gap-2">
             {scripts.map((script) => (
               <button
@@ -83,7 +101,6 @@ export function ChatPrank() {
                 className={`rounded-full px-3 py-1 text-sm ${scriptId === script.id ? 'bg-amber text-ink' : 'bg-ink'}`}
                 onClick={() => {
                   setScriptId(script.id)
-                  setSender(script.sender)
                   setDraft(script.messages.map((line) => line.text).join('\n'))
                   setHistoryDraft(formatHistory(script.history ?? []))
                 }}
@@ -236,22 +253,50 @@ function ChatStage(props: { sender: string; lines: ChatLine[]; historyText: stri
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [messages, typing])
 
-  const initial = props.sender.trim().charAt(0).toUpperCase() || '?'
+  const hue = avatarHue(props.sender)
+  const letters = initials(props.sender)
 
   return (
     <main className="teams-pop" data-testid="chat-stage">
       <section className="teams-window">
         <header className="teams-titlebar">
-          <span className="teams-titlebar-name">{props.sender}</span>
+          <TeamsMark />
+          <h1 className="teams-caption" data-testid="teams-title">
+            Chatt | {props.sender} | Microsoft Teams
+          </h1>
           <span className="teams-window-buttons">
-            <i aria-hidden="true" />
-            <i aria-hidden="true" className="is-max" />
-            <i aria-hidden="true" className="is-close" />
+            <button type="button" aria-label="Minimera" tabIndex={-1}>
+              <svg viewBox="0 0 10 10">
+                <path d="M1 5h8" />
+              </svg>
+            </button>
+            <button type="button" aria-label="Återställ" tabIndex={-1}>
+              <svg viewBox="0 0 10 10">
+                <rect x="2.2" y="0.8" width="6.2" height="6.2" />
+                <path d="M1.2 3.2h5.4V8.6H1.2z" />
+              </svg>
+            </button>
+            <button type="button" className="is-close" aria-label="Stäng" tabIndex={-1}>
+              <svg viewBox="0 0 10 10">
+                <path d="M2 2l6 6M8 2L2 8" />
+              </svg>
+            </button>
           </span>
         </header>
         <div className="teams-person">
-          <div className="teams-avatar" aria-hidden="true">
-            {initial}
+          <div
+            className="teams-avatar"
+            aria-hidden="true"
+            style={{
+              background: `radial-gradient(circle at 32% 28%, hsl(${hue} 48% 72%), hsl(${hue} 42% 42%) 62%, hsl(${hue} 36% 28%))`,
+            }}
+          >
+            <svg viewBox="0 0 40 40" className="teams-avatar-face">
+              <ellipse cx="20" cy="36" rx="13" ry="9" fill={`hsl(${hue} 28% 22%)`} />
+              <circle cx="20" cy="17" r="8" fill={`hsl(${hue} 32% 78%)`} />
+              <path d="M12 16c1-8 15-9 16 0-2-4-14-4-16 0z" fill={`hsl(${hue} 22% 18%)`} />
+            </svg>
+            <strong>{letters}</strong>
             <span />
           </div>
           <p className="teams-person-name">{props.sender}</p>
@@ -269,13 +314,13 @@ function ChatStage(props: { sender: string; lines: ChatLine[]; historyText: stri
         <div ref={scroller} className="teams-thread">
           {messages.map((message, position) => {
             const showDay = position === 0 || messages[position - 1].dayKey !== message.dayKey
-            const name = message.from === 'me' ? 'Du' : props.sender
+            const mine = message.from === 'me'
             return (
-              <div key={message.id}>
+              <div key={message.id} className="contents">
                 {showDay ? <p className="teams-day">{message.dayLabel}</p> : null}
-                <article className={message.from === 'me' ? 'is-me' : 'is-them'}>
+                <article className={mine ? 'teams-msg is-me' : 'teams-msg'}>
                   <p className="teams-meta">
-                    <strong>{name}</strong>
+                    {mine ? null : <strong>{props.sender}</strong>}
                     <time>{message.time}</time>
                   </p>
                   <p className="teams-bubble">{message.text}</p>
@@ -340,6 +385,17 @@ function ChatStage(props: { sender: string; lines: ChatLine[]; historyText: stri
         </form>
       </section>
     </main>
+  )
+}
+
+function TeamsMark() {
+  return (
+    <svg className="teams-logo" viewBox="0 0 16 16" aria-hidden="true">
+      <rect width="16" height="16" rx="3" fill="#5b5fc7" />
+      <circle cx="6" cy="6" r="2.1" fill="#fff" />
+      <circle cx="11" cy="5.2" r="1.5" fill="#c5c7f5" />
+      <path d="M3.2 12.4c.6-2 2.2-3 4-3s3.2 1 3.6 3" fill="#fff" />
+    </svg>
   )
 }
 

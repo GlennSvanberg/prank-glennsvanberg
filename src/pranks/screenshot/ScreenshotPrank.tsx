@@ -8,6 +8,14 @@ import { RemoteOffer } from '../../remote/RemoteOffer'
 import { useRemoteHost } from '../../remote/useRemote'
 import { useMultiScreen } from '../multiScreen'
 import { PrankChrome, ScreenSetup, SetupFrame, usePrankSession } from '../session'
+import {
+  beginTrigger,
+  DEFAULT_TRIGGER,
+  secondaryWatch,
+  TriggerFields,
+  useHolding,
+} from '../trigger'
+import type { TriggerChoice, TriggerWatch } from '../trigger'
 import { drawStill, playScreenEffect } from './effects'
 import type { EffectKind } from './effects'
 
@@ -45,6 +53,8 @@ export function ScreenshotPrank() {
   const [choice, setChoice] = useState<EffectChoice>('melt')
   const [randomMode, setRandomMode] = useState<RandomMode>('each')
   const [dragging, setDragging] = useState(false)
+  const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
+  const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
 
   useEffect(() => {
     if (session.phase !== 'setup') return
@@ -75,7 +85,16 @@ export function ScreenshotPrank() {
 
   if (screens.role === 'pending') return null
   if (screens.role === 'secondary') {
-    return <ScreenshotStage image={null} choice="melt" randomMode="each" screens={screens} secondary />
+    return (
+      <ScreenshotStage
+        image={null}
+        choice="melt"
+        randomMode="each"
+        screens={screens}
+        secondary
+        watch={secondaryWatch(screens.params.get('trigger'))}
+      />
+    )
   }
 
   return (
@@ -85,12 +104,17 @@ export function ScreenshotPrank() {
         <SetupFrame
           kicker="Skärmdump"
           title="Låt skrivbordet gå sönder"
-          lede="Klistra in skrivbordet. Nästa klick eller tangent efter Start sätter igång effekten."
+          lede="Klistra in skrivbordet. Välj när effekten ska börja. Fullskärm slås på direkt, och sidan väntar där."
           canStart={Boolean(image)}
           disabledReason="Lägg in en skärmdump först."
           onStart={() => {
+            setWatch(beginTrigger(trigger))
             session.start()
-            void screens.launch('/skarmdump', { effect: choice })
+            void screens.launch('/skarmdump', {
+              effect: choice,
+              trigger: trigger.mode,
+              minutes: String(trigger.idleMinutes),
+            })
           }}
         >
           <div
@@ -143,7 +167,12 @@ export function ScreenshotPrank() {
               </button>
             </div>
           ) : null}
-          <ScreenSetup screens={screens} path="/skarmdump" extra={{ effect: choice }} />
+          <TriggerFields value={trigger} onChange={setTrigger} />
+          <ScreenSetup
+            screens={screens}
+            path="/skarmdump"
+            extra={{ effect: choice, trigger: trigger.mode, minutes: String(trigger.idleMinutes) }}
+          />
           <RemoteOffer
             enabled={remote.enabled}
             onEnabled={remote.setEnabled}
@@ -155,7 +184,13 @@ export function ScreenshotPrank() {
           <RemoteExtras />
         </SetupFrame>
       ) : (
-        <ScreenshotStage image={image} choice={choice} randomMode={randomMode} screens={screens} />
+        <ScreenshotStage
+          image={image}
+          choice={choice}
+          randomMode={randomMode}
+          screens={screens}
+          watch={watch}
+        />
       )}
       <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
     </>
@@ -168,6 +203,7 @@ function ScreenshotStage(props: {
   randomMode: RandomMode
   screens: ReturnType<typeof useMultiScreen>
   secondary?: boolean
+  watch: TriggerWatch
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sourceRef = useRef<HTMLCanvasElement | null>(null)
@@ -176,6 +212,8 @@ function ScreenshotStage(props: {
   const locked = useRef(false)
   const stop = useRef<() => void>(() => undefined)
   const [src, setSrc] = useState<HTMLImageElement | null>(props.image)
+  const holding = useHolding(props.watch, props.screens)
+  const auto = useRef(props.watch.mode !== 'now')
 
   useEffect(() => setSrc(props.image), [props.image])
 
@@ -256,7 +294,19 @@ function ScreenshotStage(props: {
   }, [])
 
   useEffect(() => {
+    if (holding || !auto.current) return
+    const canvas = canvasRef.current
+    if (!canvas || !sourceRef.current) return
+    auto.current = false
+    const kind = kindFor(props.choice, props.randomMode, hits.current)
+    hits.current += 1
+    trigger(kind, canvas.width / 2, canvas.height / 2)
+  }, [holding, src, props.choice, props.randomMode])
+
+  useEffect(() => {
+    if (holding && props.watch.mode !== 'now') return
     const go = (x: number, y: number) => {
+      if (props.watch.mode !== 'now') return
       if (performance.now() - started.current < 300) return
       const kind = kindFor(props.choice, props.randomMode, hits.current)
       hits.current += 1

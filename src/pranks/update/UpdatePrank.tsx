@@ -9,6 +9,8 @@ import { useRemoteHost } from '../../remote/useRemote'
 import { playBsod } from '../audio'
 import { useMultiScreen } from '../multiScreen'
 import { PrankChrome, PrankReveal, ScreenSetup, SetupFrame, usePrankSession } from '../session'
+import { beginTrigger, DEFAULT_TRIGGER, secondaryWatch, TriggerFields, useHolding } from '../trigger'
+import type { TriggerChoice, TriggerWatch } from '../trigger'
 
 const LINES = [
   'Förbereder Windows',
@@ -31,6 +33,8 @@ export function UpdatePrank() {
   })
   const [lang, setLang] = useState<'sv' | 'en'>('sv')
   const [allowBsod, setAllowBsod] = useState(true)
+  const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
+  const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
 
   if (screens.role === 'pending') return null
 
@@ -41,11 +45,17 @@ export function UpdatePrank() {
         <SetupFrame
           kicker="Uppdatering"
           title="Den blir aldrig klar"
-          lede="En uppdatering som kryper, fastnar och ibland backar. Fullskärm direkt."
+          lede="En uppdatering som kryper, fastnar och ibland backar. Fullskärm slås på direkt och väntar där tills utlösaren säger till."
           canStart
           onStart={() => {
+            setWatch(beginTrigger(trigger))
             session.start()
-            void screens.launch('/uppdatering', { lang, bsod: allowBsod ? '1' : '0' })
+            void screens.launch('/uppdatering', {
+              lang,
+              bsod: allowBsod ? '1' : '0',
+              trigger: trigger.mode,
+              minutes: String(trigger.idleMinutes),
+            })
           }}
         >
           <div className="flex gap-2">
@@ -60,7 +70,12 @@ export function UpdatePrank() {
             <input type="checkbox" checked={allowBsod} onChange={(event) => setAllowBsod(event.target.checked)} />
             Blåskärm om någon trycker en tangent
           </label>
-          <ScreenSetup screens={screens} path="/uppdatering" extra={{ lang, bsod: allowBsod ? '1' : '0' }} />
+          <TriggerFields value={trigger} onChange={setTrigger} />
+          <ScreenSetup
+            screens={screens}
+            path="/uppdatering"
+            extra={{ lang, bsod: allowBsod ? '1' : '0', trigger: trigger.mode, minutes: String(trigger.idleMinutes) }}
+          />
           <RemoteOffer
             enabled={remote.enabled}
             onEnabled={remote.setEnabled}
@@ -77,6 +92,7 @@ export function UpdatePrank() {
           allowBsod={screens.role === 'secondary' ? screens.params.get('bsod') !== '0' : allowBsod}
           screens={screens}
           onExit={session.exit}
+          watch={screens.role === 'secondary' ? secondaryWatch(screens.params.get('trigger')) : watch}
         />
       )}
       <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
@@ -89,14 +105,16 @@ function UpdateStage(props: {
   allowBsod: boolean
   screens: ReturnType<typeof useMultiScreen>
   onExit: () => void
+  watch: TriggerWatch
 }) {
   const [percent, setPercent] = useState(12)
   const [line, setLine] = useState(LINES[0])
   const [bsod, setBsod] = useState(false)
   const [owner, setOwner] = useState(props.screens.role !== 'secondary')
+  const holding = useHolding(props.watch, props.screens)
 
   useEffect(() => {
-    if (!owner || bsod) return
+    if (!owner || bsod || holding) return
     const timer = window.setInterval(() => {
       setPercent((current) => {
         let next = current
@@ -108,7 +126,7 @@ function UpdateStage(props: {
       if (Math.random() < 0.2) setLine(LINES[Math.floor(Math.random() * LINES.length)])
     }, 900)
     return () => window.clearInterval(timer)
-  }, [owner, bsod])
+  }, [owner, bsod, holding])
 
   useEffect(() => {
     if (!owner) return
@@ -153,6 +171,10 @@ function UpdateStage(props: {
       }
     })
   }, [])
+
+  if (holding && !bsod) {
+    return <main className="min-h-screen bg-black" data-testid="trigger-wait" />
+  }
 
   if (bsod) {
     return (

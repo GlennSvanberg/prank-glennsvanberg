@@ -113,6 +113,7 @@ export function SetupFrame({
   disabledReason,
   onStart,
   children,
+  privacy = 'local',
 }: {
   kicker: string
   title: string
@@ -121,6 +122,7 @@ export function SetupFrame({
   disabledReason?: string
   onStart: () => void
   children: ReactNode
+  privacy?: 'local' | 'push'
 }) {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-5 py-8 sm:px-8">
@@ -141,8 +143,9 @@ export function SetupFrame({
             fullskärmen.
           </p>
           <p className="mt-2">
-            Ingenting lämnar den här datorn. Ingen inloggning, ingen uppladdning, ingen
-            spårning.
+            {privacy === 'push'
+              ? 'Prenumerationen följer med QR-koden till din telefon. Servern skickar notisen vidare till Chromes push-tjänst och sparar den inte.'
+              : 'Ingenting lämnar den här datorn. Ingen inloggning, ingen uppladdning, ingen spårning.'}
           </p>
         </div>
         <button

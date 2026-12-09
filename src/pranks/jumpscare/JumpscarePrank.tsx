@@ -1,0 +1,206 @@
+import { useEffect, useState } from 'react'
+
+import { subscribeCommands } from '../../remote/bus'
+import { jumpscareRemoteActions } from '../../remote/catalog'
+import { RemoteEffects } from '../../remote/effects'
+import { RemoteExtras } from '../../remote/RemoteExtras'
+import { RemoteOffer } from '../../remote/RemoteOffer'
+import { useRemoteHost } from '../../remote/useRemote'
+import { playScream } from '../audio'
+import { useMultiScreen } from '../multiScreen'
+import { PrankChrome, ScreenSetup, SetupFrame, usePrankSession } from '../session'
+import { beginTrigger, DEFAULT_TRIGGER, secondaryWatch, TriggerFields, useHolding } from '../trigger'
+import type { TriggerChoice, TriggerWatch } from '../trigger'
+
+export function JumpscarePrank() {
+  const screens = useMultiScreen('prank-jumpscare')
+  const session = usePrankSession({ beforeExit: () => screens.closeAll() })
+  const remote = useRemoteHost({
+    prank: 'jumpscare',
+    name: 'Jumpscare',
+    actions: jumpscareRemoteActions,
+    onExit: session.exit,
+  })
+  const [file, setFile] = useState<File | null>(null)
+  const [image, setImage] = useState<string | null>(null)
+  const [volume, setVolume] = useState(0.8)
+  const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
+  const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
+
+  useEffect(() => {
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    setImage(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  if (screens.role === 'pending') return null
+
+  const liveWatch = screens.role === 'secondary' ? secondaryWatch(screens.params.get('trigger')) : watch
+  const liveVolume = screens.role === 'secondary' ? Number(screens.params.get('volume')) || 0.8 : volume
+
+  return (
+    <>
+      <RemoteEffects live={session.phase === 'live' || screens.role === 'secondary'} />
+      {session.phase === 'setup' && screens.role === 'primary' ? (
+        <SetupFrame
+          kicker="Jumpscare"
+          title="En bild som hoppar fram"
+          lede="Fullskärm direkt. Skärmdumpen eller en svart ruta ligger kvar tills utlösaren säger till. Sedan en tecknad skrikande nuna, eller din egen bild."
+          canStart
+          onStart={() => {
+            setWatch(beginTrigger(trigger))
+            session.start()
+            void screens.launch('/jumpscare', {
+              trigger: trigger.mode,
+              minutes: String(trigger.idleMinutes),
+              volume: String(volume),
+            })
+          }}
+        >
+          <label className="grid gap-2 text-sm">
+            Egen bild, valfri
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(event) => {
+                const picked = event.target.files?.item(0)
+                if (picked) setFile(picked)
+              }}
+            />
+          </label>
+          {image ? <img src={image} alt="Förhandsvisning" className="max-h-40 rounded-xl" /> : null}
+          <label className="grid gap-2 text-sm">
+            Volym
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              onChange={(event) => setVolume(Number(event.target.value))}
+            />
+          </label>
+          <TriggerFields value={trigger} onChange={setTrigger} />
+          <ScreenSetup
+            screens={screens}
+            path="/jumpscare"
+            extra={{ trigger: trigger.mode, minutes: String(trigger.idleMinutes), volume: String(volume) }}
+          />
+          <RemoteOffer
+            enabled={remote.enabled}
+            onEnabled={remote.setEnabled}
+            code={remote.code}
+            url={remote.url}
+            qr={remote.qr}
+            status={remote.status}
+          />
+          <RemoteExtras />
+        </SetupFrame>
+      ) : (
+        <JumpscareStage image={image} volume={liveVolume} watch={liveWatch} screens={screens} />
+      )}
+      <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
+    </>
+  )
+}
+
+function JumpscareStage(props: {
+  image: string | null
+  volume: number
+  watch: TriggerWatch
+  screens: ReturnType<typeof useMultiScreen>
+}) {
+  const holding = useHolding(props.watch, props.screens)
+  const [phase, setPhase] = useState<'wait' | 'scare' | 'calm'>('wait')
+  const [shared, setShared] = useState<string | null>(props.image)
+
+  useEffect(() => setShared(props.image), [props.image])
+
+  useEffect(() => {
+    if (!props.image || props.screens.role === 'secondary') return
+    const picture = new Image()
+    picture.onload = () => {
+      const canvas = document.createElement('canvas')
+      const scale = Math.min(1, 1280 / picture.naturalWidth)
+      canvas.width = Math.max(1, Math.round(picture.naturalWidth * scale))
+      canvas.height = Math.max(1, Math.round(picture.naturalHeight * scale))
+      canvas.getContext('2d')?.drawImage(picture, 0, 0, canvas.width, canvas.height)
+      props.screens.post({ type: 'face', url: canvas.toDataURL('image/jpeg', 0.6) })
+    }
+    picture.src = props.image
+  }, [props.image, props.screens])
+
+  useEffect(() => {
+    return props.screens.subscribe((packet) => {
+      if (packet.type === 'face' && typeof packet.url === 'string') setShared(packet.url)
+      if (packet.type === 'scare') setPhase('scare')
+      if (packet.type === 'calm') setPhase('calm')
+    })
+  }, [props.screens])
+
+  useEffect(() => {
+    return subscribeCommands((command) => {
+      if (command.id === 'scare') setPhase('scare')
+    })
+  }, [])
+
+  useEffect(() => {
+    if (holding) return
+    const delay = props.watch.mode === 'now' ? 400 : 0
+    const start = window.setTimeout(() => setPhase('scare'), delay)
+    return () => window.clearTimeout(start)
+  }, [holding, props.watch.mode])
+
+  useEffect(() => {
+    if (phase !== 'scare') return
+    playScream(props.volume)
+    props.screens.post({ type: 'scare' })
+    const calm = window.setTimeout(() => {
+      setPhase('calm')
+      props.screens.post({ type: 'calm' })
+    }, 3000)
+    return () => window.clearTimeout(calm)
+  }, [phase, props.screens, props.volume])
+
+  return (
+    <main className="jumpscare" data-testid="jumpscare-stage">
+      {phase === 'wait' ? (
+        shared ? (
+          <img src={shared} alt="" className="jumpscare-still" />
+        ) : (
+          <div className="jumpscare-still" data-testid="trigger-wait" />
+        )
+      ) : null}
+      {phase === 'scare' ? (
+        shared ? (
+          <img src={shared} alt="" className="jumpscare-hit" />
+        ) : (
+          <ScreamFace />
+        )
+      ) : null}
+      {phase === 'calm' ? (
+        <div className="jumpscare-calm" data-testid="jumpscare-calm">
+          {shared ? <img src={shared} alt="" className="jumpscare-still" /> : null}
+          <p>😄</p>
+        </div>
+      ) : null}
+    </main>
+  )
+}
+
+function ScreamFace() {
+  return (
+    <svg className="jumpscare-hit" viewBox="0 0 200 200" aria-hidden="true" data-testid="scream-face">
+      <circle cx="100" cy="100" r="92" fill="#ffe08a" />
+      <ellipse cx="62" cy="78" rx="18" ry="24" fill="#fff" />
+      <ellipse cx="138" cy="78" rx="18" ry="24" fill="#fff" />
+      <circle cx="66" cy="82" r="7" fill="#242424" />
+      <circle cx="142" cy="82" r="7" fill="#242424" />
+      <path d="M55 48c8-16 22-16 28 0" fill="none" stroke="#242424" strokeWidth="4" />
+      <path d="M118 48c8-16 22-16 28 0" fill="none" stroke="#242424" strokeWidth="4" />
+      <ellipse cx="100" cy="138" rx="28" ry="34" fill="#3a1d1d" />
+      <ellipse cx="100" cy="146" rx="16" ry="10" fill="#e26a6a" />
+    </svg>
+  )
+}
