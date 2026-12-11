@@ -10,7 +10,7 @@ export const SECRET_EXIT_LABEL = 'Ctrl + Shift + Backspace'
 
 type WakeSentinel = { release: () => Promise<void> }
 
-export type PrankPhase = 'setup' | 'live'
+export type PrankPhase = 'setup' | 'place' | 'live'
 
 function requestWakeLock(): Promise<WakeSentinel | null> {
   if (!('wakeLock' in navigator)) return Promise.resolve(null)
@@ -20,11 +20,12 @@ function requestWakeLock(): Promise<WakeSentinel | null> {
     .catch(() => null)
 }
 
-/** Fullscreen, audio, and the wake lock start inside the Start click. */
+/** Audio and the wake lock start inside the arming click. Fullscreen is optional. */
 export function armPrankEnvironment(
   lockRef: RefObject<WakeSentinel | null>,
+  options?: { fullscreen?: boolean },
 ): void {
-  if (!document.fullscreenElement) {
+  if (options?.fullscreen !== false && !document.fullscreenElement) {
     void document.documentElement.requestFullscreen().catch(() => undefined)
   }
   void unlockAudio()
@@ -64,15 +65,12 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
     void document.documentElement.requestFullscreen().catch(() => undefined)
   }, [])
 
-  const start = useCallback((startOptions?: { fullscreen?: boolean }) => {
-    if (startOptions?.fullscreen === false) {
-      void unlockAudio()
-      void requestWakeLock().then((lock) => {
-        lockRef.current = lock
-      })
-    } else {
-      armPrankEnvironment(lockRef)
-    }
+  const present = useCallback(() => {
+    setPhase('place')
+  }, [])
+
+  const start = useCallback((settings?: { fullscreen?: boolean }) => {
+    armPrankEnvironment(lockRef, settings)
     setPhase('live')
   }, [])
 
@@ -111,7 +109,7 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [phase])
 
-  return { phase, fullscreen, start, exit, enterFullscreen }
+  return { phase, fullscreen, present, start, exit, enterFullscreen }
 }
 
 export function SetupFrame({
@@ -121,6 +119,7 @@ export function SetupFrame({
   onStart,
   onReset,
   aside,
+  startLabel = 'Starta',
   children,
 }: {
   title: string
@@ -129,6 +128,7 @@ export function SetupFrame({
   onStart: () => void
   onReset: () => void
   aside?: ReactNode
+  startLabel?: string
   children: ReactNode
 }) {
   return (
@@ -161,7 +161,7 @@ export function SetupFrame({
             }}
             className="rounded-2xl bg-amber px-6 py-4 text-lg font-semibold text-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Starta
+            {startLabel}
           </button>
           <button
             type="button"

@@ -99,7 +99,7 @@ function startFallback(minutes: number, release: () => void) {
 
 function watchRelease(watch: TriggerWatch, release: () => void) {
   if (watch.mode === 'now') return () => undefined
-  let stop = () => undefined
+  let stop: () => void = () => undefined
   const unlisten = subscribeCommands((command) => {
     if (command.id === 'fire' || command.id === 'scare') release()
   })

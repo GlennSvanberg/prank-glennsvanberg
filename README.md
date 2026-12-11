@@ -7,7 +7,7 @@ Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.
 | Route | What happens |
 | --- | --- |
 | `/` | The word Prank, then categories. Each card is only a short name. |
-| `/teams` | A maximized Teams chat. `/chatt` redirects here. History is already on screen; the first move starts new messages. |
+| `/teams` | A new-Teams window. Place it, then press Starta to arm. `/chatt` redirects here. History is already on screen; after a short pause the first move starts new messages. |
 | `/skarmdump` | A pasted screenshot, shown 1:1. An utlösare chooses when it melts, cracks, or explodes. |
 | `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. Same utlösare, including the blue screen. |
 | `/stang` | A black screen and a close button that slips away. |
