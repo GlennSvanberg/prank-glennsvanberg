@@ -39,7 +39,8 @@ type Channel = {
 }
 
 function idleCtor(): IdleDetectorCtor | null {
-  const ctor = (window as unknown as { IdleDetector?: IdleDetectorCtor }).IdleDetector
+  const ctor = (window as unknown as { IdleDetector?: IdleDetectorCtor })
+    .IdleDetector
   return ctor ?? null
 }
 
@@ -52,7 +53,8 @@ export function beginTrigger(choice: TriggerChoice): TriggerWatch {
   if (choice.mode === 'remote') return { mode: 'remote' }
   const minutes = Math.min(10, Math.max(1, choice.idleMinutes))
   const Ctor = idleCtor()
-  if (!Ctor) return { mode: choice.mode, detector: Promise.resolve(null), minutes }
+  if (!Ctor)
+    return { mode: choice.mode, detector: Promise.resolve(null), minutes }
   const detector = Ctor.requestPermission()
     .then(async (state) => {
       if (state !== 'granted') return null
@@ -67,7 +69,8 @@ export function beginTrigger(choice: TriggerChoice): TriggerWatch {
 
 /** Secondary windows wait for the primary's broadcast, except Direkt. */
 export function secondaryWatch(trigger: string | null): TriggerWatch {
-  if (trigger === 'unlock' || trigger === 'return' || trigger === 'remote') return { mode: 'remote' }
+  if (trigger === 'unlock' || trigger === 'return' || trigger === 'remote')
+    return { mode: 'remote' }
   return { mode: 'now' }
 }
 
@@ -82,7 +85,8 @@ function startFallback(minutes: number, release: () => void) {
     quietSince = performance.now()
   }
   const timer = window.setInterval(() => {
-    if (!armed && performance.now() - quietSince >= minutes * 60_000) armed = true
+    if (!armed && performance.now() - quietSince >= minutes * 60_000)
+      armed = true
   }, 1000)
   window.addEventListener('pointermove', mark)
   window.addEventListener('keydown', mark)
@@ -95,7 +99,7 @@ function startFallback(minutes: number, release: () => void) {
 
 function watchRelease(watch: TriggerWatch, release: () => void) {
   if (watch.mode === 'now') return () => undefined
-  let stop = () => undefined
+  let stop: () => void = () => undefined
   const unlisten = subscribeCommands((command) => {
     if (command.id === 'fire' || command.id === 'scare') release()
   })
@@ -177,7 +181,9 @@ export function TriggerFields({
   value: TriggerChoice
   onChange: (next: TriggerChoice) => void
 }) {
-  const [permission, setPermission] = useState<'prompt' | 'granted' | 'denied' | 'missing'>('prompt')
+  const [permission, setPermission] = useState<
+    'prompt' | 'granted' | 'denied' | 'missing'
+  >('prompt')
 
   useEffect(() => {
     if (!idleCtor()) {
@@ -202,9 +208,11 @@ export function TriggerFields({
   ]
 
   let status = 'IdleDetector finns. Start frågar om lov.'
-  if (permission === 'missing') status = 'IdleDetector saknas. Reserven används.'
+  if (permission === 'missing')
+    status = 'IdleDetector saknas. Reserven används.'
   if (permission === 'granted') status = 'IdleDetector är tillåten.'
-  if (permission === 'denied') status = 'Behörigheten är nekad. Reserven används.'
+  if (permission === 'denied')
+    status = 'Behörigheten är nekad. Reserven används.'
 
   return (
     <fieldset className="grid gap-3 text-sm">
@@ -223,7 +231,10 @@ export function TriggerFields({
       </div>
       <p data-testid="idle-status">{status}</p>
       {value.mode === 'unlock' ? (
-        <p>Starta, tryck Win+L, gå. Sidan ligger i fullskärm och väntar. Två sekunder efter upplåsningen börjar effekten.</p>
+        <p>
+          Starta, tryck Win+L, gå. Sidan ligger i fullskärm och väntar. Två
+          sekunder efter upplåsningen börjar effekten.
+        </p>
       ) : null}
       {value.mode === 'return' ? (
         <label className="grid gap-2">
@@ -233,15 +244,24 @@ export function TriggerFields({
             min={1}
             max={10}
             value={value.idleMinutes}
-            onChange={(event) => onChange({ ...value, idleMinutes: Number(event.target.value) })}
+            onChange={(event) =>
+              onChange({ ...value, idleMinutes: Number(event.target.value) })
+            }
           />
           <span>{value.idleMinutes} min</span>
         </label>
       ) : null}
-      {value.mode === 'return' && permission !== 'granted' && permission !== 'prompt' ? (
-        <p>Reserv: ingen mus eller tangent på sidan i {value.idleMinutes} minuter, sedan första rörelsen.</p>
+      {value.mode === 'return' &&
+      permission !== 'granted' &&
+      permission !== 'prompt' ? (
+        <p>
+          Reserv: ingen mus eller tangent på sidan i {value.idleMinutes}{' '}
+          minuter, sedan första rörelsen.
+        </p>
       ) : null}
-      {value.mode === 'remote' ? <p>Inget händer förrän du trycker på telefonen.</p> : null}
+      {value.mode === 'remote' ? (
+        <p>Inget händer förrän du trycker på telefonen.</p>
+      ) : null}
     </fieldset>
   )
 }
