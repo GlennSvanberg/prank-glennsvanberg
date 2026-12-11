@@ -13,7 +13,7 @@ Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.
 | `/stang`       | A black screen and a close button that slips away.                                                                                                                     |
 | `/jumpscare`   | Fullscreen wait, then a cartoon face or your own picture, a yell, and a calm emoji.                                                                                    |
 | `/hejaklacken` | The webcam watches body language and plays sounds while the tab sits in the background.                                                                                |
-| `/ljudboard`   | Sounds, Swedish speech, and an OS notification from a hidden or minimized tab.                                                                                         |
+| `/ljudboard`   | Sounds and Swedish speech from a hidden or minimized tab.                                                                                                              |
 | `/fonster`     | A Document Picture-in-Picture window that stays above other apps.                                                                                                      |
 | `/pushnotis`   | A Chrome notification that still arrives after the tab is closed. The phone page is `/pushnotis/remote`.                                                               |
 | `/remote/:id`  | The phone for the live pranks. It follows the mode the computer is in.                                                                                                 |
@@ -54,13 +54,13 @@ remote: [
 ]
 ```
 
-`mode` is `background` (the tab is hidden), `foreground` (the page is visible), `pip` (the floating window is open), or `always`. The phone enables only the tools for the mode the computer reports. The live scene subscribes with `subscribeCommands` from `src/remote/bus.ts` and handles its own ids. Shared tools (soundboard, speech, OS notifications, and floating-window skins) are handled by `RemoteEffects`.
+`mode` is `background` (the tab is hidden), `foreground` (the page is visible), `pip` (the floating window is open), or `always`. The phone enables only the tools for the mode the computer reports. The live scene subscribes with `subscribeCommands` from `src/remote/bus.ts` and handles its own ids. Shared tools (soundboard, speech, and floating-window skins) are handled by `RemoteEffects`.
 
 The phone link is `/remote/` plus a four-character code. That code is the PeerJS id (`prank-CODE`) on PeerJS's public broker. `src/remote/transport.ts` is the only file that knows about PeerJS. Swap that file for Convex or Supabase Realtime if a network blocks WebRTC. The phone shows **Ansluten** or **Frånkopplad**, and a heartbeat reconnects.
 
 ## Så här riggar du
 
-**Bakgrund.** Leave the tab open but not focused. Start has already unlocked audio and a quiet tone keeps it from being throttled. On the phone, use the soundboard, Swedish speech, and a real OS notification. Allow notifications from the setup screen first. Hejaklacken's triggers live in this mode: minimize the tab and let the colleague work.
+**Bakgrund.** Leave the tab open but not focused. Start has already unlocked audio and a quiet tone keeps it from being throttled. On the phone, use the soundboard and Swedish speech. Hejaklacken's triggers live in this mode: minimize the tab and let the colleague work.
 
 **Förgrund.** The prank page is visible, usually fullscreen. Skärmdump, Uppdatering, Stängknappen, Jumpscare, and Teams keep their own buttons here (melt, 99%, move the close button, jumpscare, next message). Those pages need to stay in front.
 
@@ -113,7 +113,7 @@ The soundboard (fart, burp, yawn, laugh, applause, "nej nej nej", cat, phone, er
 
 ## Pushnotis
 
-`/pushnotis` registers `/sw.js` and subscribes with the public VAPID key. The subscription is encoded into `/pushnotis/remote#…`. The phone saves it in `localStorage` under a name. **Skicka notis** POSTs to `/api/push`, which uses `web-push` and the private key.
+`/pushnotis` registers `/sw.js` and subscribes with the public VAPID key. The subscription is packed into a short code in `/pushnotis/remote#…` (older JSON links still open). The phone saves it in `localStorage` under a name. **Skicka notis** POSTs to `/api/push`, which uses `web-push` and the private key.
 
 Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in the host environment. The private key stays on the server. Do not put it in the repository. The endpoint must be a known push service (`fcm.googleapis.com`, `*.notify.windows.com`, `updates.push.services.mozilla.com`, or `web.push.apple.com`). Each subscription can receive one message every five seconds. Chrome is the name on the notification. Icons in `public/push` are simple stand-ins, not Microsoft's logos.
 

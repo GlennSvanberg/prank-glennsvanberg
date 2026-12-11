@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { toDataURL } from 'qrcode'
 
 import { publishCommand } from './bus'
 import { getPresence, subscribePresence } from './presence'
+import { renderQr } from './qr'
 import type { RemoteTransport } from './transport'
 import { startHost } from './transport'
 import type { CommandMessage, LinkStatus, RemoteAction } from './types'
@@ -54,12 +54,8 @@ export function useRemoteHost(options: {
   useEffect(() => {
     if (!url || !enabled) return
     let gone = false
-    void toDataURL(url, {
-      margin: 1,
-      width: 220,
-      color: { dark: '#14120e', light: '#fffdf8' },
-    }).then((data) => {
-      if (!gone) setQr(data)
+    void renderQr(url, 'M').then((image) => {
+      if (!gone) setQr(image.src)
     })
     return () => {
       gone = true

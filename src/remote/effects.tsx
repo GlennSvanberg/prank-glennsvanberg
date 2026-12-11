@@ -5,7 +5,7 @@ import { nudgePip, resizePip, setPipSkin } from './pip'
 import { getPresence, setPresence } from './presence'
 import { keepAudioAlive, playSound, speakSwedish } from './sounds'
 
-/** Background audio, OS notifications, and the always-on-top window. */
+/** Background audio and the always-on-top window. */
 export function RemoteEffects({ live }: { live: boolean }) {
   useEffect(() => {
     const sync = () => {
@@ -36,17 +36,6 @@ export function RemoteEffects({ live }: { live: boolean }) {
       }
       if (command.id === 'say' && command.text) {
         speakSwedish(command.text)
-        return
-      }
-      if (command.id === 'notify') {
-        if (
-          typeof Notification !== 'undefined' &&
-          Notification.permission === 'granted'
-        ) {
-          new Notification(command.title || 'Microsoft Teams', {
-            body: command.text || 'Har du en minut?',
-          })
-        }
         return
       }
       if (command.id.startsWith('pip:')) {

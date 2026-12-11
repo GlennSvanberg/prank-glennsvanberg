@@ -249,14 +249,17 @@ textarea {
   border: 1.5px solid var(--color-line);
   border-radius: 4px;
   background-color: var(--paper-stock);
-  background-image: var(--card-shine), var(--texture-grain), var(--texture-riso);
+  background-image:
+    var(--card-shine), var(--texture-grain), var(--texture-riso);
   background-size:
     100% 100%,
     168px 168px,
     7px 7px;
   color: inherit;
   text-decoration: none;
-  box-shadow: var(--card-edge), 3px 3px 0 var(--hard-shadow);
+  box-shadow:
+    var(--card-edge),
+    3px 3px 0 var(--hard-shadow);
   transition:
     transform 90ms ease,
     box-shadow 90ms ease;
@@ -289,7 +292,9 @@ textarea {
 .prank-card:hover,
 .prank-card:active {
   transform: translate(2px, 2px);
-  box-shadow: var(--card-edge), 1px 1px 0 var(--hard-shadow);
+  box-shadow:
+    var(--card-edge),
+    1px 1px 0 var(--hard-shadow);
 }
 
 .prank-card:focus-visible,
@@ -382,6 +387,14 @@ textarea {
   margin-top: 2rem;
 }
 
+.setup-grid:not(.has-controls) {
+  justify-items: start;
+}
+
+.setup-grid:not(.has-controls) .dock {
+  width: min(24rem, 100%);
+}
+
 .controls,
 .stack {
   display: grid;
@@ -401,6 +414,8 @@ textarea {
 
 .dock {
   position: relative;
+  /* Above the page grain, so a QR stays black on white. */
+  z-index: 10000;
   isolation: isolate;
   display: grid;
   align-content: start;
@@ -409,12 +424,15 @@ textarea {
   border: 1.5px solid var(--color-line);
   border-radius: 4px;
   background-color: var(--paper-stock);
-  background-image: var(--card-shine), var(--texture-grain), var(--texture-riso);
+  background-image:
+    var(--card-shine), var(--texture-grain), var(--texture-riso);
   background-size:
     100% 100%,
     168px 168px,
     7px 7px;
-  box-shadow: var(--card-edge), 4px 4px 0 var(--hard-shadow);
+  box-shadow:
+    var(--card-edge),
+    4px 4px 0 var(--hard-shadow);
 }
 
 .dock::before {
@@ -643,7 +661,9 @@ textarea {
   border-radius: 4px;
   background-color: var(--paper-pressed);
   background-image: var(--texture-grain), var(--texture-fiber);
-  background-size: 200px 200px, 10px 10px;
+  background-size:
+    200px 200px,
+    10px 10px;
   color: var(--color-ink);
   padding: 0.7rem 0.8rem;
   font-family: var(--font-sans);
@@ -832,11 +852,11 @@ textarea {
 }
 
 .qr {
-  width: 8.25rem;
-  height: 8.25rem;
+  display: block;
+  width: min(17.5rem, 100%);
+  height: auto;
   border: 1.5px solid var(--color-line);
   background: #fff;
-  padding: 0.3rem;
 }
 
 .code {
@@ -866,8 +886,9 @@ textarea {
 
 .offer-code {
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.85rem;
 }
 
 .status-live {
@@ -1032,7 +1053,9 @@ textarea {
   min-height: 100vh;
   background-color: #131210;
   background-image: var(--texture-grain), var(--texture-fiber);
-  background-size: 220px 220px, 12px 12px;
+  background-size:
+    220px 220px,
+    12px 12px;
 }
 
 .console-body {
@@ -1042,7 +1065,9 @@ textarea {
   border-inline: 1.5px solid var(--color-line);
   background-color: var(--color-paper);
   background-image: var(--texture-grain), var(--texture-fiber);
-  background-size: 220px 220px, 12px 12px;
+  background-size:
+    220px 220px,
+    12px 12px;
 }
 
 .console-head {
@@ -1136,12 +1161,15 @@ textarea {
   padding: 0.25rem;
   border: 1.5px solid var(--color-line);
   background-color: var(--paper-stock);
-  background-image: var(--card-shine), var(--texture-grain), var(--texture-riso);
+  background-image:
+    var(--card-shine), var(--texture-grain), var(--texture-riso);
   background-size:
     100% 100%,
     160px 160px,
     7px 7px;
-  box-shadow: var(--card-edge), 3px 3px 0 var(--hard-shadow);
+  box-shadow:
+    var(--card-edge),
+    3px 3px 0 var(--hard-shadow);
 }
 
 .escbar button {
@@ -1186,7 +1214,7 @@ textarea {
   }
 
   .setup-grid.has-controls {
-    grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 0.78fr);
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, max-content);
     gap: 2.4rem;
   }
 
