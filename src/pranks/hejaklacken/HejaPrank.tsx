@@ -7,37 +7,64 @@ import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { speakSwedish } from '../../remote/sounds'
 import { useRemoteHost } from '../../remote/useRemote'
-import { unlockAudio } from '../audio'
+import { getAudioContext, unlockAudio } from '../audio'
 import { SetupFrame, usePrankSession } from '../session'
+import { HejaPreview } from './preview'
 import { triggers } from './triggers'
-import type { Sample } from './triggers'
+import type { Sample, Trigger } from './triggers'
+
+type CameraState =
+  | { state: 'idle' }
+  | { state: 'opening' }
+  | { state: 'live'; mic: boolean }
+  | { state: 'error'; message: string }
+
+type ModelState =
+  | { state: 'loading' }
+  | { state: 'ready' }
+  | { state: 'error'; message: string }
 
 type FrameMessage = {
   type: string
+  message?: string
   landmarks?: Sample['pose']
   blend?: Record<string, number>
   face?: boolean
+  pose?: boolean
 }
 
 export function HejaPrank() {
   const session = usePrankSession()
   const [enabled, setEnabled] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(triggers.map((trigger) => [trigger.id, trigger.defaultOn])),
+    Object.fromEntries(
+      triggers.map((trigger) => [trigger.id, trigger.defaultOn]),
+    ),
   )
   const [sensitivity, setSensitivity] = useState(1)
   const [volume, setVolume] = useState(0.8)
+  const [testSound, setTestSound] = useState(true)
   const [live, setLive] = useState(false)
-  const [watching, setWatching] = useState(false)
-  const [labels, setLabels] = useState<string[]>([])
-  const [error, setError] = useState('')
+  const [camera, setCamera] = useState<CameraState>({ state: 'idle' })
+  const [model, setModel] = useState<ModelState>({ state: 'loading' })
+  const [detectError, setDetectError] = useState('')
+  const [poseOn, setPoseOn] = useState(false)
+  const [faceOn, setFaceOn] = useState(false)
+  const [levels, setLevels] = useState<Record<string, number>>({})
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const workerRef = useRef<Worker | null>(null)
   const enabledRef = useRef(enabled)
   const volumeRef = useRef(volume)
   const sensitivityRef = useRef(sensitivity)
+  const testSoundRef = useRef(testSound)
+  const liveRef = useRef(live)
+  const readyRef = useRef(false)
+  const audioLevels = useRef<{ peak: number; rms: number } | null>(null)
   enabledRef.current = enabled
   volumeRef.current = volume
   sensitivityRef.current = sensitivity
+  testSoundRef.current = testSound
+  liveRef.current = live
 
   const actions = hejaRemoteActions.map((action) => {
     if (!action.id.startsWith('trigger:')) return action
@@ -53,17 +80,136 @@ export function HejaPrank() {
     },
   })
 
-  async function openCamera() {
-    if (streamRef.current) return streamRef.current
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-    streamRef.current = stream
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream
-      await videoRef.current.play()
+  useEffect(() => {
+    const worker = new Worker(new URL('./detect.worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    workerRef.current = worker
+    const memory: Record<string, Record<string, number>> = {}
+    const cool: Record<string, number> = {}
+    const busy = { until: 0 }
+    worker.onerror = () => {
+      readyRef.current = false
+      setModel({ state: 'error', message: 'Detektorn kraschade.' })
     }
-    setWatching(true)
-    return stream
-  }
+    worker.onmessage = (event: MessageEvent<FrameMessage>) => {
+      if (event.data.type === 'ready') {
+        readyRef.current = true
+        setModel({ state: 'ready' })
+        setDetectError('')
+        return
+      }
+      if (event.data.type === 'fail') {
+        readyRef.current = false
+        setModel({
+          state: 'error',
+          message: event.data.message || 'Modellerna gick inte att ladda.',
+        })
+        return
+      }
+      if (event.data.type === 'detect-error') {
+        setDetectError(event.data.message || 'Detekteringen stannade.')
+        return
+      }
+      if (event.data.type !== 'result') return
+      setDetectError('')
+      setPoseOn(Boolean(event.data.pose))
+      setFaceOn(Boolean(event.data.face))
+      const level = audioLevels.current ?? { peak: 0, rms: 1 }
+      const sample: Sample = {
+        pose: event.data.landmarks ?? null,
+        blend: event.data.blend ?? {},
+        face: Boolean(event.data.face),
+        peak: level.peak,
+        rms: level.rms,
+        now: performance.now(),
+      }
+      const nextLevels: Record<string, number> = {}
+      let fired: Trigger | null = null
+      for (const trigger of triggers) {
+        const bag = memory[trigger.id] ?? {}
+        memory[trigger.id] = bag
+        const result = trigger.step(sample, bag, sensitivityRef.current)
+        nextLevels[trigger.id] = result.level
+        const armed = liveRef.current || testSoundRef.current
+        if (
+          fired ||
+          !armed ||
+          !enabledRef.current[trigger.id] ||
+          !result.fire ||
+          sample.now < busy.until ||
+          sample.now < (cool[trigger.id] ?? 0)
+        ) {
+          continue
+        }
+        fired = trigger
+      }
+      if (fired) {
+        const wait =
+          fired.cooldown[0] +
+          Math.random() * (fired.cooldown[1] - fired.cooldown[0])
+        cool[fired.id] = sample.now + wait
+        busy.until = sample.now + 2200
+        playTrigger(fired.sounds, fired.speech, volumeRef.current)
+      }
+      setLevels(nextLevels)
+    }
+    worker.postMessage({
+      type: 'init',
+      wasm: `${location.origin}/mediapipe`,
+      pose: `${location.origin}/models/pose_landmarker_lite.task`,
+      face: `${location.origin}/models/face_landmarker.task`,
+    })
+    return () => {
+      worker.terminate()
+      workerRef.current = null
+      readyRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (model.state !== 'ready' || camera.state !== 'live') return
+    const stream = streamRef.current
+    const video = videoRef.current
+    const worker = workerRef.current
+    const track = stream?.getVideoTracks()[0]
+    if (!stream || !video || !worker || !track) {
+      setDetectError('Kameran har ingen bildspår.')
+      return
+    }
+    const audio = bindAudio(stream, (reading) => {
+      audioLevels.current = reading
+    })
+    const stop = startFrames(
+      track,
+      video,
+      (bitmap) => {
+        try {
+          worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [
+            bitmap,
+          ])
+        } catch (error) {
+          bitmap.close()
+          setDetectError(
+            error instanceof Error
+              ? error.message
+              : 'Bildrutan gick inte att skicka.',
+          )
+        }
+      },
+      (message) => setDetectError(message),
+    )
+    return () => {
+      stop()
+      audio.release()
+    }
+  }, [model.state, camera.state])
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+    }
+  }, [])
 
   useEffect(() => {
     if (!live) return
@@ -79,86 +225,14 @@ export function HejaPrank() {
   }, [live])
 
   useEffect(() => {
-    const stream = streamRef.current
-    const video = videoRef.current
-    if (!stream || !video) return
-    if (video.srcObject !== stream) {
-      video.srcObject = stream
-      void video.play()
-    }
-    const audio = new AudioContext()
-    const analyser = audio.createAnalyser()
-    audio.createMediaStreamSource(stream).connect(analyser)
-    if (stream.getVideoTracks().length === 0) return
-    const track = stream.getVideoTracks()[0]
-    const worker = new Worker(new URL('./detect.worker.ts', import.meta.url), { type: 'module' })
-    const busy = { until: 0 }
-    const memory: Record<string, Record<string, number>> = {}
-    const cool: Record<string, number> = {}
-
-    const levels = () => {
-      const data = new Uint8Array(analyser.fftSize)
-      analyser.getByteTimeDomainData(data)
-      let peak = 0
-      let sum = 0
-      for (const value of data) {
-        const sample = (value - 128) / 128
-        peak = Math.max(peak, Math.abs(sample))
-        sum += sample * sample
-      }
-      return { peak, rms: Math.sqrt(sum / data.length) }
-    }
-
-    worker.onmessage = (event: MessageEvent<FrameMessage>) => {
-      if (event.data.type !== 'result') return
-      const level = levels()
-      const sample: Sample = {
-        pose: event.data.landmarks ?? null,
-        blend: event.data.blend ?? {},
-        face: Boolean(event.data.face),
-        peak: level.peak,
-        rms: level.rms,
-        now: performance.now(),
-      }
-      const holding: string[] = []
-      for (const trigger of triggers) {
-        if (!enabledRef.current[trigger.id]) continue
-        const bag = memory[trigger.id] ?? {}
-        memory[trigger.id] = bag
-        const result = trigger.step(sample, bag, sensitivityRef.current)
-        if (result.holding) holding.push(trigger.label)
-        if (!result.fire || sample.now < busy.until || sample.now < (cool[trigger.id] ?? 0)) continue
-        const wait = trigger.cooldown[0] + Math.random() * (trigger.cooldown[1] - trigger.cooldown[0])
-        cool[trigger.id] = sample.now + wait
-        busy.until = sample.now + 2200
-        playTrigger(trigger.sounds, trigger.speech, volumeRef.current)
-        break
-      }
-      setLabels(holding)
-    }
-    worker.postMessage({
-      type: 'init',
-      wasm: `${location.origin}/mediapipe`,
-      pose: `${location.origin}/models/pose_landmarker_lite.task`,
-      face: `${location.origin}/models/face_landmarker.task`,
-    })
-    const stop = readFrames(track, video, (bitmap) => {
-      worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [bitmap])
-    })
-    return () => {
-      stop()
-      worker.terminate()
-      void audio.close()
-    }
-  }, [watching])
-
-  useEffect(() => {
     return subscribeCommands((command) => {
       if (command.id.startsWith('play:')) {
         const group = command.id.slice(5)
         if (group === 'prosit') speakSwedish('Prosit')
         else {
-          const match = triggers.find((trigger) => trigger.sounds.some((sound) => sound.startsWith(group)))
+          const match = triggers.find((trigger) =>
+            trigger.sounds.some((sound) => sound.startsWith(group)),
+          )
           if (match) playTrigger(match.sounds, match.speech, volumeRef.current)
           else playClip(`${group}-1`, volumeRef.current)
         }
@@ -170,88 +244,77 @@ export function HejaPrank() {
     })
   }, [])
 
+  async function openCamera() {
+    setCamera({ state: 'opening' })
+    try {
+      const existing = streamRef.current
+      const { stream, mic } = existing
+        ? { stream: existing, mic: existing.getAudioTracks().length > 0 }
+        : await requestStream()
+      streamRef.current = stream
+      const video = videoRef.current
+      if (!video) throw new Error('Förhandsvisningen saknas.')
+      if (video.srcObject !== stream) video.srcObject = stream
+      await video.play()
+      setCamera({ state: 'live', mic })
+      return stream
+    } catch (error) {
+      const message = cameraMessage(error)
+      setCamera({ state: 'error', message })
+      throw error
+    }
+  }
+
+  const notes = statusNotes(model, camera, detectError)
+
   return (
     <>
       <RemoteEffects live={live} />
-      {live ? (
-        <main className="grid min-h-screen place-items-center bg-black text-white">
-          <video ref={videoRef} muted playsInline className="hidden" />
-          <p className="max-w-md px-6 text-center text-sm text-white/70">
-            Minimera det här fönstret eller lägg fliken i eget fönster bakom.
-          </p>
-        </main>
-      ) : (
+      <div
+        className={live ? 'fixed top-0 -left-[2400px] w-[48rem]' : undefined}
+        inert={live}
+      >
         <SetupFrame
           kicker="Rummet"
           title="Hejaklacken"
           lede="Kameran tittar medan kollegan jobbar i andra fönster. Minimera fliken efter start. Ingenting spelas in."
-          canStart
+          canStart={model.state !== 'error'}
+          disabledReason={model.state === 'error' ? model.message : undefined}
           onStart={() => {
             void unlockAudio()
             void openCamera()
               .then(() => setLive(true))
-              .catch(() => setError('Kameran gick inte att öppna.'))
+              .catch(() => undefined)
           }}
         >
-          <video ref={videoRef} muted playsInline className="h-40 w-full rounded-xl bg-black object-cover" />
-          <button
-            type="button"
-            className="rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink"
-            onClick={() => {
+          <HejaPreview
+            videoRef={videoRef}
+            cameraLive={camera.state === 'live'}
+            opening={camera.state === 'opening'}
+            pose={poseOn}
+            face={faceOn}
+            notes={notes}
+            triggers={triggers}
+            enabled={enabled}
+            levels={levels}
+            sensitivity={sensitivity}
+            volume={volume}
+            testSound={testSound}
+            onOpenCamera={() => {
               void unlockAudio()
-              void openCamera().catch(() => setError('Kameran gick inte att öppna.'))
+              void openCamera().catch(() => undefined)
             }}
-          >
-            Visa kameran
-          </button>
-          <div className="grid gap-2 text-sm">
-            {triggers.map((trigger) => (
-              <label key={trigger.id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={enabled[trigger.id]}
-                  onChange={(event) =>
-                    setEnabled((current) => ({ ...current, [trigger.id]: event.target.checked }))
-                  }
-                />
-                {trigger.label}
-                {labels.includes(trigger.label) ? <span className="text-amber">nu</span> : null}
-              </label>
-            ))}
-          </div>
-          <label className="grid gap-1 text-sm">
-            Känslighet
-            <input
-              type="range"
-              min={0.6}
-              max={1.6}
-              step={0.1}
-              value={sensitivity}
-              onChange={(event) => setSensitivity(Number(event.target.value))}
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            Volym
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={volume}
-              onChange={(event) => setVolume(Number(event.target.value))}
-            />
-          </label>
-          <button
-            type="button"
-            className="rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink"
-            onClick={() => {
+            onToggle={(id, value) =>
+              setEnabled((current) => ({ ...current, [id]: value }))
+            }
+            onSensitivity={setSensitivity}
+            onVolume={setVolume}
+            onTestSound={setTestSound}
+            onPreviewSound={(trigger) => {
               void unlockAudio()
-              playClip('applause-1', volume)
+              playTrigger(trigger.sounds, trigger.speech, volumeRef.current)
             }}
-          >
-            Test ljud
-          </button>
-          {error ? <p className="text-sm text-coral">{error}</p> : null}
+          />
           <RemoteOffer
             enabled={remote.enabled}
             onEnabled={remote.setEnabled}
@@ -262,18 +325,137 @@ export function HejaPrank() {
           />
           <RemoteExtras />
         </SetupFrame>
-      )}
+      </div>
+      {live ? (
+        <main className="grid min-h-screen place-items-center bg-black text-white">
+          <p className="max-w-md px-6 text-center text-sm text-white/70">
+            Minimera det här fönstret eller lägg fliken i eget fönster bakom.
+          </p>
+        </main>
+      ) : null}
     </>
   )
+}
+
+function statusNotes(
+  model: ModelState,
+  camera: CameraState,
+  detectError: string,
+) {
+  const notes: Array<{ tone: 'muted' | 'bad'; text: string }> = []
+  if (model.state === 'loading')
+    notes.push({ tone: 'muted', text: 'Laddar modeller…' })
+  if (model.state === 'ready' && camera.state === 'idle')
+    notes.push({ tone: 'muted', text: 'Modellerna är redo.' })
+  if (model.state === 'ready' && camera.state === 'live') {
+    notes.push({
+      tone: 'muted',
+      text: camera.mic
+        ? 'Kameran är igång.'
+        : 'Kameran är igång. Ingen mikrofon, så hosta och tystnad är av.',
+    })
+  }
+  if (model.state === 'error') notes.push({ tone: 'bad', text: model.message })
+  if (camera.state === 'error')
+    notes.push({ tone: 'bad', text: camera.message })
+  if (detectError) notes.push({ tone: 'bad', text: detectError })
+  return notes
+}
+
+async function requestStream() {
+  const video = {
+    facingMode: 'user',
+    width: { ideal: 640 },
+    height: { ideal: 480 },
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video,
+      audio: true,
+    })
+    return { stream, mic: stream.getAudioTracks().length > 0 }
+  } catch (error) {
+    if (
+      error instanceof DOMException &&
+      (error.name === 'NotAllowedError' || error.name === 'SecurityError')
+    ) {
+      throw error
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ video })
+    return { stream, mic: false }
+  }
+}
+
+function cameraMessage(error: unknown) {
+  if (!(error instanceof DOMException)) return 'Kameran gick inte att öppna.'
+  if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
+    return 'Kameran blockerades. Tillåt den i webbläsaren.'
+  }
+  if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError')
+    return 'Ingen kamera hittades.'
+  if (error.name === 'NotReadableError')
+    return 'Kameran används av något annat.'
+  return 'Kameran gick inte att öppna.'
+}
+
+function bindAudio(
+  stream: MediaStream,
+  publish: (levels: { peak: number; rms: number }) => void,
+) {
+  if (stream.getAudioTracks().length === 0) {
+    publish({ peak: 0, rms: 1 })
+    return { release() {} }
+  }
+  const audio = getAudioContext()
+  void audio.resume().catch(() => undefined)
+  const analyser = audio.createAnalyser()
+  let source: MediaStreamAudioSourceNode
+  try {
+    source = audio.createMediaStreamSource(stream)
+    source.connect(analyser)
+  } catch {
+    publish({ peak: 0, rms: 1 })
+    return { release() {} }
+  }
+  const read = () => {
+    if (audio.state !== 'running') {
+      publish({ peak: 0, rms: 1 })
+      return
+    }
+    const data = new Uint8Array(analyser.fftSize)
+    analyser.getByteTimeDomainData(data)
+    let peak = 0
+    let sum = 0
+    for (const value of data) {
+      const sample = (value - 128) / 128
+      peak = Math.max(peak, Math.abs(sample))
+      sum += sample * sample
+    }
+    publish({ peak, rms: Math.sqrt(sum / data.length) })
+  }
+  const timer = window.setInterval(read, 80)
+  read()
+  return {
+    release() {
+      window.clearInterval(timer)
+      source.disconnect()
+    },
+  }
 }
 
 function playClip(name: string, volume: number) {
   const audio = new Audio(`/sounds/hejaklacken/${name}.wav`)
   audio.volume = volume
-  void audio.play()
+  void audio.play().catch((error: unknown) => {
+    console.error(error)
+  })
 }
 
-function playTrigger(sounds: string[], speech: string | undefined, volume: number) {
+function playTrigger(
+  sounds: string[],
+  speech: string | undefined,
+  volume: number,
+) {
   const options = speech ? [...sounds, 'speech'] : sounds
   if (options.length === 0) {
     if (speech) speakSwedish(speech)
@@ -284,52 +466,105 @@ function playTrigger(sounds: string[], speech: string | undefined, volume: numbe
   else if (pick) playClip(pick, volume)
 }
 
-function readFrames(track: MediaStreamTrack, video: HTMLVideoElement, push: (bitmap: ImageBitmap) => void) {
-  const ticks = () => {
-    const bag = window as Window & { __hejaTicks?: number }
-    bag.__hejaTicks = (bag.__hejaTicks ?? 0) + 1
+function startFrames(
+  track: MediaStreamTrack | undefined,
+  video: HTMLVideoElement,
+  push: (bitmap: ImageBitmap) => void,
+  fail: (message: string) => void,
+) {
+  if (!track) {
+    fail('Kameran har ingen bildspår.')
+    return () => undefined
+  }
+  let stopped = false
+  let last = 0
+  let reported = false
+  const report = (message: string) => {
+    if (stopped || reported) return
+    reported = true
+    fail(message)
+  }
+  const send = async (source: CanvasImageSource | VideoFrame) => {
+    const now = performance.now()
+    if (now - last < 140) {
+      if ('close' in source) source.close()
+      return
+    }
+    last = now
+    try {
+      const bitmap = await createImageBitmap(source)
+      if (stopped) {
+        bitmap.close()
+        return
+      }
+      push(bitmap)
+    } catch (error) {
+      report(
+        error instanceof Error
+          ? error.message
+          : 'Bildrutan gick inte att läsa.',
+      )
+    } finally {
+      if ('close' in source) source.close()
+    }
   }
   const Processor = (
     window as Window & {
-      MediaStreamTrackProcessor?: new (options: { track: MediaStreamTrack }) => {
+      MediaStreamTrackProcessor?: new (options: {
+        track: MediaStreamTrack
+      }) => {
         readable: ReadableStream<VideoFrame>
       }
     }
   ).MediaStreamTrackProcessor
   if (Processor) {
-    const reader = new Processor({ track }).readable.getReader()
-    let stopped = false
-    let last = 0
-    const pump = async () => {
-      while (!stopped) {
-        const next = await reader.read()
-        if (next.done) break
-        const now = performance.now()
-        if (now - last < 200) {
-          next.value.close()
-          continue
+    try {
+      const reader = new Processor({ track }).readable.getReader()
+      const pump = async () => {
+        try {
+          while (!stopped) {
+            const next = await reader.read()
+            if (next.done) break
+            await send(next.value)
+          }
+        } catch (error) {
+          report(
+            error instanceof Error ? error.message : 'Bildströmmen avbröts.',
+          )
         }
-        last = now
-        ticks()
-        const bitmap = await createImageBitmap(next.value)
-        next.value.close()
-        push(bitmap)
       }
-    }
-    void pump()
-    return () => {
-      stopped = true
-      void reader.cancel()
+      void pump()
+      return () => {
+        stopped = true
+        void reader.cancel().catch(() => undefined)
+      }
+    } catch {
+      // The track processor is missing or rejected the track. The canvas path below still reads the video element.
     }
   }
   const canvas = document.createElement('canvas')
+  let missingSince = 0
   const timer = window.setInterval(() => {
-    if (!video.videoWidth) return
+    if (stopped) return
+    if (!video.videoWidth || !video.videoHeight) {
+      if (!missingSince) missingSince = performance.now()
+      if (performance.now() - missingSince > 2500)
+        report('Kameran ger ingen bild.')
+      return
+    }
+    missingSince = 0
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
-    canvas.getContext('2d')?.drawImage(video, 0, 0)
-    ticks()
-    void createImageBitmap(canvas).then(push)
-  }, 220)
-  return () => window.clearInterval(timer)
+    const context = canvas.getContext('2d')
+    if (!context) {
+      report('Bildytan gick inte att läsa.')
+      return
+    }
+    context.drawImage(video, 0, 0)
+    void send(canvas)
+  }, 160)
+  return () => {
+    stopped = true
+    window.clearInterval(timer)
+  }
 }
