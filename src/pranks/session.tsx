@@ -10,7 +10,7 @@ export const SECRET_EXIT_LABEL = 'Ctrl + Shift + Backspace'
 
 type WakeSentinel = { release: () => Promise<void> }
 
-export type PrankPhase = 'setup' | 'live'
+export type PrankPhase = 'setup' | 'place' | 'live'
 
 function requestWakeLock(): Promise<WakeSentinel | null> {
   if (!('wakeLock' in navigator)) return Promise.resolve(null)
@@ -20,9 +20,12 @@ function requestWakeLock(): Promise<WakeSentinel | null> {
     .catch(() => null)
 }
 
-/** Fullscreen, audio, and the wake lock start inside the Start click. */
-export function armPrankEnvironment(lockRef: RefObject<WakeSentinel | null>): void {
-  if (!document.fullscreenElement) {
+/** Audio and the wake lock start inside the arming click. Fullscreen is optional. */
+export function armPrankEnvironment(
+  lockRef: RefObject<WakeSentinel | null>,
+  options?: { fullscreen?: boolean },
+): void {
+  if (options?.fullscreen !== false && !document.fullscreenElement) {
     void document.documentElement.requestFullscreen().catch(() => undefined)
   }
   void unlockAudio()
@@ -62,8 +65,12 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
     void document.documentElement.requestFullscreen().catch(() => undefined)
   }, [])
 
-  const start = useCallback(() => {
-    armPrankEnvironment(lockRef)
+  const present = useCallback(() => {
+    setPhase('place')
+  }, [])
+
+  const start = useCallback((settings?: { fullscreen?: boolean }) => {
+    armPrankEnvironment(lockRef, settings)
     setPhase('live')
   }, [])
 
@@ -102,7 +109,7 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [phase])
 
-  return { phase, fullscreen, start, exit, enterFullscreen }
+  return { phase, fullscreen, present, start, exit, enterFullscreen }
 }
 
 export function SetupFrame({
@@ -112,6 +119,7 @@ export function SetupFrame({
   canStart,
   disabledReason,
   onStart,
+  startLabel = 'Starta',
   children,
   privacy = 'local',
 }: {
@@ -121,6 +129,7 @@ export function SetupFrame({
   canStart: boolean
   disabledReason?: string
   onStart: () => void
+  startLabel?: string
   children: ReactNode
   privacy?: 'local' | 'push'
 }) {
@@ -132,14 +141,19 @@ export function SetupFrame({
       <p className="mt-8 text-xs font-semibold tracking-[0.22em] text-amber uppercase">
         {kicker}
       </p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{lede}</p>
+      <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+        {title}
+      </h1>
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
+        {lede}
+      </p>
       <div className="mt-8 flex flex-col gap-6 rounded-3xl border border-line bg-ink-2 p-5 sm:p-7">
         {children}
         <div className="rounded-2xl bg-black/30 px-4 py-3 text-sm leading-relaxed text-muted">
           <p>
-            Hemlig utgång: <span className="text-paper">{SECRET_EXIT_LABEL}</span>. Esc
-            lämnar bara fullskärm. Pranket ligger kvar, och nästa klick kan ta tillbaka
+            Hemlig utgång:{' '}
+            <span className="text-paper">{SECRET_EXIT_LABEL}</span>. Esc lämnar
+            bara fullskärm. Pranket ligger kvar, och nästa klick kan ta tillbaka
             fullskärmen.
           </p>
           <p className="mt-2">
@@ -158,7 +172,7 @@ export function SetupFrame({
           }}
           className="rounded-2xl bg-amber px-6 py-4 text-lg font-semibold text-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Starta
+          {startLabel}
         </button>
         {!canStart && disabledReason ? (
           <p className="-mt-3 text-sm text-coral">{disabledReason}</p>
@@ -181,7 +195,11 @@ export function PrankChrome({
   return (
     <div className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-3">
       <div className="flex items-center gap-3 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm">
-        <button type="button" onClick={onRefull} className="rounded-full px-2 py-1 hover:bg-white/10">
+        <button
+          type="button"
+          onClick={onRefull}
+          className="rounded-full px-2 py-1 hover:bg-white/10"
+        >
           Klicka för fullskärm
         </button>
         <button
@@ -255,8 +273,8 @@ export function ScreenSetup({
         })}
       </p>
       <p className="mt-1 text-muted">
-        Fungerar inte fönsterhanteringen kan du öppna ett fönster, dra det till den
-        andra skärmen och trycka F11.
+        Fungerar inte fönsterhanteringen kan du öppna ett fönster, dra det till
+        den andra skärmen och trycka F11.
       </p>
       <button
         type="button"
