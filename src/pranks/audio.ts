@@ -37,21 +37,62 @@ export function unlockAudio(): Promise<void> {
   return resume.then(() => undefined)
 }
 
-export function playNotify() {
-  const ctx = getAudioContext()
+/**
+ * Incoming Teams chat line. Original CC0 mallet, not a Microsoft recording:
+ * two soft strikes a fourth apart (G5, then C6).
+ */
+export function playNotify(ctx: BaseAudioContext = getAudioContext()) {
+  if (ctx instanceof AudioContext && ctx.state === 'suspended')
+    void ctx.resume()
   const now = ctx.currentTime
-  const notes = [740, 988]
-  notes.forEach((freq, index) => {
-    const start = now + index * 0.09
-    const osc = ctx.createOscillator()
-    const gain = envGain(ctx, start, 0.09, 0.12)
-    osc.type = 'sine'
-    osc.frequency.value = freq
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start(start)
-    osc.stop(start + 0.13)
-  })
+  chatMallet(ctx, now, 783.99, 0.09, 0.24)
+  chatMallet(ctx, now + 0.074, 1046.5, 0.1, 0.3)
+}
+
+/** Warm wooden strike: fundamental plus a short octave, through a soft lowpass. */
+function chatMallet(
+  ctx: BaseAudioContext,
+  start: number,
+  freq: number,
+  peak: number,
+  decay: number,
+) {
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(2100, start)
+  filter.Q.setValueAtTime(0.6, start)
+
+  const amp = ctx.createGain()
+  const attack = 0.008
+  amp.gain.setValueAtTime(0.0001, start)
+  amp.gain.linearRampToValueAtTime(peak, start + attack)
+  amp.gain.exponentialRampToValueAtTime(
+    Math.max(peak * 0.4, 0.0002),
+    start + 0.085,
+  )
+  amp.gain.exponentialRampToValueAtTime(0.0001, start + decay)
+  filter.connect(amp)
+  amp.connect(ctx.destination)
+
+  const body = ctx.createOscillator()
+  body.type = 'sine'
+  body.frequency.setValueAtTime(freq * 1.006, start)
+  body.frequency.exponentialRampToValueAtTime(freq, start + 0.03)
+  body.connect(filter)
+  body.start(start)
+  body.stop(start + decay + 0.02)
+
+  const overtone = ctx.createOscillator()
+  const overtoneAmp = ctx.createGain()
+  overtone.type = 'sine'
+  overtone.frequency.setValueAtTime(freq * 2, start)
+  overtoneAmp.gain.setValueAtTime(0.0001, start)
+  overtoneAmp.gain.linearRampToValueAtTime(0.48, start + 0.006)
+  overtoneAmp.gain.exponentialRampToValueAtTime(0.0001, start + 0.12)
+  overtone.connect(overtoneAmp)
+  overtoneAmp.connect(filter)
+  overtone.start(start)
+  overtone.stop(start + 0.14)
 }
 
 export function playCrack() {
