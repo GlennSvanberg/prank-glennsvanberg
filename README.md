@@ -96,7 +96,7 @@ Skärmdump, Uppdatering (including the blue screen), and Jumpscare share **Utlö
 
 - **Direkt** keeps the old timing. Skärmdump still waits for the next click or key. Uppdatering and Jumpscare start as soon as the page is fullscreen.
 - **När han låser upp datorn** asks for the Idle Detection API inside the Start click. The page is already fullscreen, showing the screenshot or black. When `screenState` goes from locked to unlocked it waits about two seconds, then the effect starts. Setup says: start, press Win+L, leave.
-- **När han kommer tillbaka** uses `userState` from idle to active. The threshold is 1–10 minutes. If the API is missing or permission is denied, the fallback is: no mouse or key on the page for that many minutes, then the first movement.
+- **När han kommer tillbaka** on Skärmdump shows the screenshot at once. After about 1.8 seconds, the same pause Teams uses, the first real mouse move, key, or touch runs the effect. Jitter under a few pixels is ignored, and Ctrl+Shift+Backspace still only exits. Uppdatering and Jumpscare keep the idle timer: `userState` from idle to active, threshold 1–10 minutes. If that API is missing or permission is denied, the fallback is no mouse or key on the page for that many minutes, then the first movement.
 - **Från fjärrkontrollen** waits for **Utlös nu** or **Jumpscare nu**.
 
 Fullscreen cannot start without a gesture, so Start always enters fullscreen and the page waits there. Setup shows whether IdleDetector exists and whether permission is already granted or denied.
