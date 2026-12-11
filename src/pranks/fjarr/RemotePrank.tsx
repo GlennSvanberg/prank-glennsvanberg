@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { publishCommand } from '../../remote/bus'
 import { ljudboardActions, windowActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
-import { NotifyButton, PipButton } from '../../remote/RemoteExtras'
+import { PipButton } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { openPipWindow } from '../../remote/pip'
 import { useRemoteHost } from '../../remote/useRemote'
@@ -83,7 +83,6 @@ export function LjudboardPrank() {
       actions={ljudboardActions}
       fullscreen={false}
       reset={false}
-      setup={<NotifyButton />}
     />
   )
 }

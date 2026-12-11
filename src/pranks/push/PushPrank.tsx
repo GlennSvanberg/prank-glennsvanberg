@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { toDataURL } from 'qrcode'
 
+import { renderQr } from '../../remote/qr'
 import { SetupFrame } from '../session'
 import { encodeSub, keyToBytes } from './codec'
 import type { PushSub } from './codec'
@@ -8,6 +8,7 @@ import type { PushSub } from './codec'
 export function PushPrank() {
   const [link, setLink] = useState('')
   const [qr, setQr] = useState('')
+  const [qrSize, setQrSize] = useState(280)
   const [error, setError] = useState('')
 
   return (
@@ -17,11 +18,17 @@ export function PushPrank() {
       onReset={() => {
         setLink('')
         setQr('')
+        setQrSize(280)
         setError('')
       }}
       aside={
         qr ? (
-          <img src={qr} alt="QR-kod till fjärrkontrollen" className="qr" />
+          <img
+            src={qr}
+            alt="QR-kod till fjärrkontrollen"
+            className="qr"
+            style={{ width: `min(${qrSize}px, calc(100vw - 2.5rem))` }}
+          />
         ) : null
       }
       onStart={() => {
@@ -29,8 +36,10 @@ export function PushPrank() {
           async (sub) => {
             const encoded = await encodeSub(sub)
             const next = `${window.location.origin}/pushnotis/remote#${encoded}`
+            const image = await renderQr(next, 'L')
             setLink(next)
-            setQr(await toDataURL(next, { margin: 1, width: 280 }))
+            setQr(image.src)
+            setQrSize(image.size)
           },
           (reason: unknown) => {
             setError(

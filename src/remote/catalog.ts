@@ -12,7 +12,6 @@ export const backgroundActions: RemoteAction[] = [
     mode: background,
   })),
   { id: 'say', label: 'Säg text', input: 'text', mode: background },
-  { id: 'notify', label: 'OS-notis', input: 'text', mode: background },
 ]
 
 export const pipActions: RemoteAction[] = [

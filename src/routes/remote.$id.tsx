@@ -61,10 +61,8 @@ function RemotePage() {
   const [hello, setHello] = useState<HelloMessage | null>(null)
   const [texts, setTexts] = useState<Record<string, string>>({
     say: '',
-    notify: 'Har du en minut?',
     'pip:sticky': '',
   })
-  const [titles, setTitles] = useState('Microsoft Teams')
   const [skins, setSkins] = useState(false)
   const transportRef = useRef<RemoteTransport | null>(null)
 
@@ -108,7 +106,6 @@ function RemotePage() {
       type: 'command',
       id: action.id,
       text: texts[action.id],
-      title: action.id === 'notify' ? titles : undefined,
       value: action.input === 'toggle' ? !action.value : undefined,
     })
   }
@@ -156,14 +153,12 @@ function RemotePage() {
                   action={group.item}
                   enabled={connected}
                   text={texts[group.item.id] ?? ''}
-                  title={titles}
                   onText={(value) =>
                     setTexts((current) => ({
                       ...current,
                       [group.item.id]: value,
                     }))
                   }
-                  onTitle={setTitles}
                   onSend={() => send(group.item)}
                 />
               ),
@@ -219,23 +214,11 @@ function ActionControl(props: {
   action: RemoteAction
   enabled: boolean
   text: string
-  title: string
   onText: (value: string) => void
-  onTitle: (value: string) => void
   onSend: () => void
 }) {
   return (
     <div className="grid gap-2">
-      {props.action.id === 'notify' ? (
-        <input
-          value={props.title}
-          aria-label="Rubrik"
-          placeholder="Rubrik"
-          disabled={!props.enabled}
-          className="ink-input"
-          onChange={(event) => props.onTitle(event.target.value)}
-        />
-      ) : null}
       <TextTool
         action={props.action}
         text={props.text}
