@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react'
 
-import { subscribeCommands } from '../../remote/bus'
+import { publishCommand, subscribeCommands } from '../../remote/bus'
 import { updateRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
-import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { useRemoteHost } from '../../remote/useRemote'
 import { playBsod } from '../audio'
 import { useMultiScreen } from '../multiScreen'
-import { PrankChrome, PrankReveal, ScreenSetup, SetupFrame, usePrankSession } from '../session'
-import { beginTrigger, DEFAULT_TRIGGER, secondaryWatch, TriggerFields, useHolding } from '../trigger'
+import {
+  PrankChrome,
+  PrankReveal,
+  ScreenSetup,
+  SetupFrame,
+  usePrankSession,
+} from '../session'
+import {
+  beginTrigger,
+  DEFAULT_TRIGGER,
+  secondaryWatch,
+  TriggerFields,
+  useHolding,
+} from '../trigger'
 import type { TriggerChoice, TriggerWatch } from '../trigger'
 
 const LINES = [
@@ -40,13 +51,28 @@ export function UpdatePrank() {
 
   return (
     <>
-      <RemoteEffects live={session.phase === 'live' || screens.role === 'secondary'} />
+      <RemoteEffects
+        live={session.phase === 'live' || screens.role === 'secondary'}
+      />
       {session.phase === 'setup' && screens.role === 'primary' ? (
         <SetupFrame
-          kicker="Uppdatering"
-          title="Den blir aldrig klar"
-          lede="En uppdatering som kryper, fastnar och ibland backar. Fullskärm slås på direkt och väntar där tills utlösaren säger till."
+          title="Uppdatering"
           canStart
+          onReset={() => {
+            setLang('sv')
+            setAllowBsod(true)
+            setTrigger(DEFAULT_TRIGGER)
+            remote.setEnabled(false)
+          }}
+          aside={
+            <RemoteOffer
+              enabled={remote.enabled}
+              onEnabled={remote.setEnabled}
+              code={remote.code}
+              qr={remote.qr}
+              status={remote.status}
+            />
+          }
           onStart={() => {
             setWatch(beginTrigger(trigger))
             session.start()
@@ -59,43 +85,72 @@ export function UpdatePrank() {
           }}
         >
           <div className="flex gap-2">
-            <button type="button" className="rounded-full bg-ink px-3 py-1" onClick={() => setLang('sv')}>
+            <button
+              type="button"
+              className="rounded-full bg-ink px-3 py-1"
+              onClick={() => setLang('sv')}
+            >
               Svenska
             </button>
-            <button type="button" className="rounded-full bg-ink px-3 py-1" onClick={() => setLang('en')}>
+            <button
+              type="button"
+              className="rounded-full bg-ink px-3 py-1"
+              onClick={() => setLang('en')}
+            >
               English
             </button>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={allowBsod} onChange={(event) => setAllowBsod(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={allowBsod}
+              onChange={(event) => setAllowBsod(event.target.checked)}
+            />
             Blåskärm om någon trycker en tangent
           </label>
           <TriggerFields value={trigger} onChange={setTrigger} />
           <ScreenSetup
             screens={screens}
             path="/uppdatering"
-            extra={{ lang, bsod: allowBsod ? '1' : '0', trigger: trigger.mode, minutes: String(trigger.idleMinutes) }}
+            extra={{
+              lang,
+              bsod: allowBsod ? '1' : '0',
+              trigger: trigger.mode,
+              minutes: String(trigger.idleMinutes),
+            }}
           />
-          <RemoteOffer
-            enabled={remote.enabled}
-            onEnabled={remote.setEnabled}
-            code={remote.code}
-            url={remote.url}
-            qr={remote.qr}
-            status={remote.status}
-          />
-          <RemoteExtras />
         </SetupFrame>
       ) : (
         <UpdateStage
-          lang={screens.role === 'secondary' ? (screens.params.get('lang') === 'en' ? 'en' : 'sv') : lang}
-          allowBsod={screens.role === 'secondary' ? screens.params.get('bsod') !== '0' : allowBsod}
+          lang={
+            screens.role === 'secondary'
+              ? screens.params.get('lang') === 'en'
+                ? 'en'
+                : 'sv'
+              : lang
+          }
+          allowBsod={
+            screens.role === 'secondary'
+              ? screens.params.get('bsod') !== '0'
+              : allowBsod
+          }
           screens={screens}
           onExit={session.exit}
-          watch={screens.role === 'secondary' ? secondaryWatch(screens.params.get('trigger')) : watch}
+          watch={
+            screens.role === 'secondary'
+              ? secondaryWatch(screens.params.get('trigger'))
+              : watch
+          }
         />
       )}
-      <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
+      {session.phase === 'live' ? (
+        <PrankChrome
+          fullscreen={session.fullscreen}
+          onExit={session.exit}
+          onRefull={session.enterFullscreen}
+          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
+        />
+      ) : null}
     </>
   )
 }
@@ -123,7 +178,8 @@ function UpdateStage(props: {
         else if (Math.random() < 0.55) next = Math.min(99, current + 1)
         return Math.max(4, Math.min(99, next))
       })
-      if (Math.random() < 0.2) setLine(LINES[Math.floor(Math.random() * LINES.length)])
+      if (Math.random() < 0.2)
+        setLine(LINES[Math.floor(Math.random() * LINES.length)])
     }, 900)
     return () => window.clearInterval(timer)
   }, [owner, bsod, holding])
@@ -164,7 +220,7 @@ function UpdateStage(props: {
     return subscribeCommands((command) => {
       if (command.id === 'percent99') setPercent(99)
       if (command.id === 'bsod') setBsod(true)
-      if (command.id === 'restart') {
+      if (command.id === 'restart' || command.id === 'reset') {
         setBsod(false)
         setPercent(12)
         setLine(LINES[0])
@@ -199,7 +255,10 @@ function UpdateStage(props: {
           <div className="h-full bg-white" style={{ width: `${percent}%` }} />
         </div>
         <p className="mt-6 text-sm" data-testid="update-percent">
-          {props.lang === 'en' ? 'Working on updates' : 'Arbetar med uppdateringar'} {percent}%
+          {props.lang === 'en'
+            ? 'Working on updates'
+            : 'Arbetar med uppdateringar'}{' '}
+          {percent}%
         </p>
         <p className="mt-2 text-sm text-white/80">{line}</p>
       </div>

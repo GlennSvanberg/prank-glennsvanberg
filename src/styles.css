@@ -98,10 +98,14 @@ textarea {
 .home-card {
   border-color: #e4ddd0;
   background: #fffdf8;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 
 .home-card:hover {
   border-color: #ffb020;
+  transform: translateY(-2px);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -548,7 +552,9 @@ textarea {
   width: 100vw;
   height: 100vh;
   object-fit: cover;
-  animation: jumpscare-in 0.16s ease-out both, jumpscare-shake 0.07s linear 0.16s 10;
+  animation:
+    jumpscare-in 0.16s ease-out both,
+    jumpscare-shake 0.07s linear 0.16s 10;
 }
 
 .jumpscare-calm {

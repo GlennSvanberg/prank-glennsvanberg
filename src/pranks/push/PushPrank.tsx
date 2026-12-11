@@ -12,11 +12,22 @@ export function PushPrank() {
 
   return (
     <SetupFrame
-      kicker="Pushnotis"
-      title="En notis som lever kvar"
-      lede="Start ber om lov och skapar en prenumeration. Notisen visas av Chrome, även när fliken är stängd, så länge Chrome körs. Skanna koden med telefonen."
+      title="Pushnotis"
       canStart={!link}
-      privacy="push"
+      onReset={() => {
+        setLink('')
+        setQr('')
+        setError('')
+      }}
+      aside={
+        qr ? (
+          <img
+            src={qr}
+            alt="QR-kod till fjärrkontrollen"
+            className="w-56 rounded-xl"
+          />
+        ) : null
+      }
       onStart={() => {
         void subscribe().then(
           async (sub) => {
@@ -26,22 +37,16 @@ export function PushPrank() {
             setQr(await toDataURL(next, { margin: 1, width: 280 }))
           },
           (reason: unknown) => {
-            setError(reason instanceof Error ? reason.message : 'Det gick inte att prenumerera.')
+            setError(
+              reason instanceof Error
+                ? reason.message
+                : 'Det gick inte att prenumerera.',
+            )
           },
         )
       }}
     >
-      <p className="text-sm text-muted">
-        Chrome står som avsändare. Ikonen och rubriken bara liknar Teams, Outlook eller Windows.
-      </p>
       {error ? <p className="text-sm text-coral">{error}</p> : null}
-      {link ? (
-        <div className="grid gap-3" data-testid="push-ready">
-          <p className="text-lg font-semibold">Klart – stäng fliken</p>
-          {qr ? <img src={qr} alt="QR-kod till fjärrkontrollen" className="w-56" /> : null}
-          <p className="break-all text-xs text-muted">{link}</p>
-        </div>
-      ) : null}
     </SetupFrame>
   )
 }
@@ -66,5 +71,8 @@ async function subscribe(): Promise<PushSub> {
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
     throw new Error('Prenumerationen saknar nycklar.')
   }
-  return { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } }
+  return {
+    endpoint: json.endpoint,
+    keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+  }
 }
