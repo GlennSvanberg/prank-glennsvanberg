@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { subscribeCommands } from '../remote/bus'
+import { unlockAudio } from './audio'
+import { startFallback, watchActivity, watchUnlock } from './holdWatch'
 
 export type TriggerMode = 'now' | 'unlock' | 'return' | 'remote'
 
@@ -33,10 +35,6 @@ export type TriggerWatch =
       detector: Promise<IdleDetectorInstance | null>
       minutes: number
     }
-
-const ARM_GRACE_MS = 1800
-const RETURN_MOVE_PX = 8
-const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta'])
 
 type Channel = {
   post: (packet: { type: string }) => void
@@ -80,87 +78,19 @@ export function secondaryWatch(trigger: string | null): TriggerWatch {
   return { mode: 'now' }
 }
 
-function isExitChord(event: KeyboardEvent) {
-  return event.ctrlKey && event.shiftKey && event.key === 'Backspace'
-}
-
-function watchActivity(release: () => void) {
-  const started = performance.now()
-  let anchor: { x: number; y: number } | null = null
-  let tripped = false
-
-  const detach = () => {
-    window.removeEventListener('pointermove', onPointer)
-    window.removeEventListener('mousemove', onPointer)
-    window.removeEventListener('keydown', onKey)
-    window.removeEventListener('touchstart', onTouch)
-  }
-
-  const finish = () => {
-    if (tripped || performance.now() - started < ARM_GRACE_MS) return
-    tripped = true
-    detach()
-    release()
-  }
-
-  const onPointer = (event: Event) => {
-    if (!(event instanceof MouseEvent)) return
-    if (event instanceof PointerEvent && event.pointerType === 'touch') return
-    const point = { x: event.clientX, y: event.clientY }
-    if (performance.now() - started < ARM_GRACE_MS) {
-      anchor = point
-      return
+function watchRelease(
+  watch: TriggerWatch,
+  release: () => void,
+  onRelease?: () => void,
+) {
+  const onGesture = () => {
+    void unlockAudio()
+    try {
+      onRelease?.()
+    } catch {
+      /* the picture still runs */
     }
-    if (!anchor) {
-      const jump = Math.hypot(event.movementX, event.movementY)
-      anchor = point
-      if (jump >= RETURN_MOVE_PX) finish()
-      return
-    }
-    if (Math.hypot(point.x - anchor.x, point.y - anchor.y) < RETURN_MOVE_PX)
-      return
-    finish()
   }
-
-  const onKey = (event: KeyboardEvent) => {
-    if (event.repeat || MODIFIER_KEYS.has(event.key) || isExitChord(event))
-      return
-    finish()
-  }
-
-  const onTouch = () => finish()
-
-  window.addEventListener('pointermove', onPointer)
-  window.addEventListener('mousemove', onPointer)
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('touchstart', onTouch)
-  return detach
-}
-
-function startFallback(minutes: number, release: () => void) {
-  let quietSince = performance.now()
-  let armed = false
-  const mark = () => {
-    if (armed) {
-      release()
-      return
-    }
-    quietSince = performance.now()
-  }
-  const timer = window.setInterval(() => {
-    if (!armed && performance.now() - quietSince >= minutes * 60_000)
-      armed = true
-  }, 1000)
-  window.addEventListener('pointermove', mark)
-  window.addEventListener('keydown', mark)
-  return () => {
-    window.clearInterval(timer)
-    window.removeEventListener('pointermove', mark)
-    window.removeEventListener('keydown', mark)
-  }
-}
-
-function watchRelease(watch: TriggerWatch, release: () => void) {
   if (watch.mode === 'now') return () => undefined
   let stop: () => void = () => undefined
   const unlisten = subscribeCommands((command) => {
@@ -168,7 +98,7 @@ function watchRelease(watch: TriggerWatch, release: () => void) {
   })
   if (watch.mode === 'remote') return () => unlisten()
   if (watch.mode === 'activity') {
-    const stopActivity = watchActivity(release)
+    const stopActivity = watchActivity(release, onGesture)
     return () => {
       stopActivity()
       unlisten()
@@ -177,8 +107,15 @@ function watchRelease(watch: TriggerWatch, release: () => void) {
   let cancelled = false
   void watch.detector.then((detector) => {
     if (cancelled) return
+    const stopPresence =
+      watch.mode === 'unlock'
+        ? watchUnlock(release, onGesture)
+        : () => undefined
     if (!detector) {
-      stop = startFallback(watch.minutes, release)
+      stop =
+        watch.mode === 'unlock'
+          ? stopPresence
+          : startFallback(watch.minutes, release, onGesture)
       return
     }
     let timer = 0
@@ -203,9 +140,13 @@ function watchRelease(watch: TriggerWatch, release: () => void) {
       if (state.idle) release()
     }
     detector.addEventListener('change', onChange)
-    stop = () => {
+    const stopDetector = () => {
       detector.removeEventListener('change', onChange)
       window.clearTimeout(timer)
+    }
+    stop = () => {
+      stopDetector()
+      stopPresence()
     }
   })
   return () => {
@@ -215,9 +156,15 @@ function watchRelease(watch: TriggerWatch, release: () => void) {
   }
 }
 
-export function useHolding(watch: TriggerWatch, screens: Channel) {
+export function useHolding(
+  watch: TriggerWatch,
+  screens: Channel,
+  onRelease?: () => void,
+) {
   const watchRef = useRef(watch)
   watchRef.current = watch
+  const releaseGestureRef = useRef(onRelease)
+  releaseGestureRef.current = onRelease
   const [holding, setHolding] = useState(watch.mode !== 'now')
 
   useEffect(() => {
@@ -230,7 +177,9 @@ export function useHolding(watch: TriggerWatch, screens: Channel) {
       setHolding(false)
       screens.post({ type: 'go' })
     }
-    const stopWatch = watchRelease(current, release)
+    const stopWatch = watchRelease(current, release, () => {
+      releaseGestureRef.current?.()
+    })
     const stopChannel = screens.subscribe((packet) => {
       if (packet.type === 'go') release()
     })

@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { publishCommand, subscribeCommands } from '../../remote/bus'
 import { jumpscareRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { useRemoteHost } from '../../remote/useRemote'
-import { playScream } from '../audio'
+import { bindWhenUnheard, playScreamNow, resetScreamPlayback } from '../audio'
+import { bindTouchExit, pulseScare } from '../device'
 import { useMultiScreen } from '../multiScreen'
 import {
   PrankChrome,
@@ -141,6 +142,7 @@ export function JumpscarePrank() {
           volume={liveVolume}
           watch={liveWatch}
           screens={screens}
+          onExit={session.exit}
         />
       )}
       {session.phase === 'live' ? (
@@ -160,8 +162,20 @@ function JumpscareStage(props: {
   volume: number
   watch: TriggerWatch
   screens: ReturnType<typeof useMultiScreen>
+  onExit: () => void
 }) {
-  const holding = useHolding(props.watch, props.screens)
+  const stageRef = useRef<HTMLElement>(null)
+  const volumeRef = useRef(props.volume)
+  volumeRef.current = props.volume
+  const buzzed = useRef(false)
+  const buzz = () => {
+    if (buzzed.current) return
+    buzzed.current = pulseScare()
+  }
+  const holding = useHolding(props.watch, props.screens, () => {
+    playScreamNow(volumeRef.current, true)
+    buzz()
+  })
   const [phase, setPhase] = useState<'wait' | 'scare' | 'calm'>('wait')
   const [replay, setReplay] = useState(0)
   const [shared, setShared] = useState<string | null>(props.image)
@@ -214,18 +228,38 @@ function JumpscareStage(props: {
   }, [holding, props.watch.mode, replay])
 
   useEffect(() => {
+    const node = stageRef.current
+    if (!node) return
+    return bindTouchExit(node, props.onExit)
+  }, [props.onExit])
+
+  useEffect(() => {
+    buzzed.current = false
+    resetScreamPlayback()
+  }, [replay])
+
+  useEffect(() => {
     if (phase !== 'scare') return
-    playScream(props.volume)
+    if (!buzzed.current) buzzed.current = pulseScare()
+    playScreamNow(props.volume)
+    const stopRetry = bindWhenUnheard(window, () => {
+      playScreamNow(props.volume, true)
+      if (!buzzed.current) buzzed.current = pulseScare()
+      return navigator.userActivation.isActive
+    })
     props.screens.post({ type: 'scare' })
     const calm = window.setTimeout(() => {
       setPhase('calm')
       props.screens.post({ type: 'calm' })
     }, 3000)
-    return () => window.clearTimeout(calm)
+    return () => {
+      stopRetry()
+      window.clearTimeout(calm)
+    }
   }, [phase, props.screens, props.volume])
 
   return (
-    <main className="jumpscare" data-testid="jumpscare-stage">
+    <main ref={stageRef} className="jumpscare" data-testid="jumpscare-stage">
       {phase === 'wait' ? (
         shared ? (
           <img src={shared} alt="" className="jumpscare-still" />

@@ -1,44 +1,22 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 
+import { armPrankEnvironment, requestWakeLock } from './arm'
+import { bindPrankBack } from './device'
+import { requestFullscreenSafe } from './fullscreen'
 import type { useMultiScreen } from './multiScreen'
 import { screenSummary } from './multiScreen'
-import { unlockAudio } from './audio'
 
 export const SECRET_EXIT_LABEL = 'Ctrl + Shift + Backspace'
 
-type WakeSentinel = { release: () => Promise<void> }
-
 export type PrankPhase = 'setup' | 'place' | 'live'
-
-function requestWakeLock(): Promise<WakeSentinel | null> {
-  if (!('wakeLock' in navigator)) return Promise.resolve(null)
-  return navigator.wakeLock
-    .request('screen')
-    .then((lock) => lock)
-    .catch(() => null)
-}
-
-/** Audio and the wake lock start inside the arming click. Fullscreen is optional. */
-export function armPrankEnvironment(
-  lockRef: RefObject<WakeSentinel | null>,
-  options?: { fullscreen?: boolean },
-): void {
-  if (options?.fullscreen !== false && !document.fullscreenElement) {
-    void document.documentElement.requestFullscreen().catch(() => undefined)
-  }
-  void unlockAudio()
-  void requestWakeLock().then((lock) => {
-    lockRef.current = lock
-  })
-}
 
 export function usePrankSession(options?: { beforeExit?: () => void }) {
   const navigate = useNavigate()
   const [phase, setPhase] = useState<PrankPhase>('setup')
   const [fullscreen, setFullscreen] = useState(false)
-  const lockRef = useRef<WakeSentinel | null>(null)
+  const lockRef = useRef<{ release: () => Promise<void> } | null>(null)
   const beforeExitRef = useRef(options?.beforeExit)
   beforeExitRef.current = options?.beforeExit
 
@@ -57,12 +35,11 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
       window.close()
       return
     }
-    void navigate({ to: '/' })
+    void navigate({ to: '/', replace: true })
   }, [navigate])
 
   const enterFullscreen = useCallback(() => {
-    if (document.fullscreenElement) return
-    void document.documentElement.requestFullscreen().catch(() => undefined)
+    requestFullscreenSafe(document)
   }, [])
 
   const present = useCallback(() => {
@@ -70,7 +47,11 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
   }, [])
 
   const start = useCallback((settings?: { fullscreen?: boolean }) => {
-    armPrankEnvironment(lockRef, settings)
+    try {
+      armPrankEnvironment(lockRef, settings)
+    } catch {
+      /* a failed fullscreen or audio unlock still enters the prank */
+    }
     setPhase('live')
   }, [])
 
@@ -96,6 +77,19 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
     document.body.classList.add('prank-live')
     return () => document.body.classList.remove('prank-live')
   }, [phase])
+
+  useEffect(() => {
+    if (phase !== 'live') return
+    return bindPrankBack(
+      {
+        pushState: (state, title) => {
+          window.history.pushState(state, title)
+        },
+        target: window,
+      },
+      exit,
+    )
+  }, [phase, exit])
 
   useEffect(() => {
     if (phase !== 'live') return
