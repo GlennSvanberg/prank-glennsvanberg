@@ -113,71 +113,72 @@ export function usePrankSession(options?: { beforeExit?: () => void }) {
 }
 
 export function SetupFrame({
-  kicker,
   title,
-  lede,
   canStart,
   disabledReason,
   onStart,
+  onReset,
+  aside,
   startLabel = 'Starta',
   children,
-  privacy = 'local',
 }: {
-  kicker: string
   title: string
-  lede: string
   canStart: boolean
   disabledReason?: string
   onStart: () => void
+  onReset: () => void
+  aside?: ReactNode
   startLabel?: string
   children: ReactNode
-  privacy?: 'local' | 'push'
 }) {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-5 py-8 sm:px-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-8 sm:px-10">
       <a href="/" className="text-sm text-muted hover:text-paper">
         ← Alla prank
       </a>
-      <p className="mt-8 text-xs font-semibold tracking-[0.22em] text-amber uppercase">
-        {kicker}
-      </p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+      <h1 className="mt-8 text-4xl font-semibold tracking-tight sm:text-5xl">
         {title}
       </h1>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">
-        {lede}
-      </p>
-      <div className="mt-8 flex flex-col gap-6 rounded-3xl border border-line bg-ink-2 p-5 sm:p-7">
-        {children}
-        <div className="rounded-2xl bg-black/30 px-4 py-3 text-sm leading-relaxed text-muted">
-          <p>
-            Hemlig utgång:{' '}
-            <span className="text-paper">{SECRET_EXIT_LABEL}</span>. Esc lämnar
-            bara fullskärm. Pranket ligger kvar, och nästa klick kan ta tillbaka
-            fullskärmen.
-          </p>
-          <p className="mt-2">
-            {privacy === 'push'
-              ? 'Prenumerationen följer med QR-koden till din telefon. Servern skickar notisen vidare till Chromes push-tjänst och sparar den inte.'
-              : 'Ingenting lämnar den här datorn. Ingen inloggning, ingen uppladdning, ingen spårning.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          data-testid="start-prank"
-          disabled={!canStart}
-          onClick={() => {
-            if (!canStart) return
-            onStart()
-          }}
-          className="rounded-2xl bg-amber px-6 py-4 text-lg font-semibold text-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {startLabel}
-        </button>
-        {!canStart && disabledReason ? (
-          <p className="-mt-3 text-sm text-coral">{disabledReason}</p>
+      <div
+        className={`mt-8 grid flex-1 items-start gap-8 ${children ? 'lg:grid-cols-12' : ''}`}
+      >
+        {children ? (
+          <div className="grid content-start gap-5 lg:col-span-7">
+            {children}
+          </div>
         ) : null}
+        <aside
+          className={`grid content-start gap-4 self-start rounded-3xl border border-line bg-ink-2 p-5 sm:p-6 lg:sticky lg:top-8 ${children ? 'lg:col-span-5' : 'w-full max-w-lg'}`}
+        >
+          {aside}
+          <button
+            type="button"
+            data-testid="start-prank"
+            disabled={!canStart}
+            onClick={() => {
+              if (!canStart) return
+              onStart()
+            }}
+            className="rounded-2xl bg-amber px-6 py-4 text-lg font-semibold text-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {startLabel}
+          </button>
+          <button
+            type="button"
+            data-testid="reset-setup"
+            onClick={onReset}
+            className="rounded-2xl border border-line px-6 py-3 text-sm font-medium text-paper hover:border-paper/40"
+          >
+            Återställ
+          </button>
+          {!canStart && disabledReason ? (
+            <p className="text-sm text-coral">{disabledReason}</p>
+          ) : null}
+        </aside>
       </div>
+      <p className="pt-10 text-center text-[11px] tracking-wide text-muted/70">
+        {SECRET_EXIT_LABEL}
+      </p>
     </main>
   )
 }
@@ -186,22 +187,50 @@ export function PrankChrome({
   fullscreen,
   onExit,
   onRefull,
+  onReset,
+  onPip,
+  showRefull = true,
 }: {
   fullscreen: boolean
   onExit: () => void
   onRefull: () => void
+  onReset?: () => void
+  onPip?: () => void
+  showRefull?: boolean
 }) {
   if (fullscreen) return null
   return (
     <div className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-3">
-      <div className="flex items-center gap-3 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm">
-        <button
-          type="button"
-          onClick={onRefull}
-          className="rounded-full px-2 py-1 hover:bg-white/10"
-        >
-          Klicka för fullskärm
-        </button>
+      <div className="flex flex-wrap items-center justify-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm">
+        {showRefull ? (
+          <button
+            type="button"
+            onClick={onRefull}
+            className="rounded-full px-2 py-1 hover:bg-white/10"
+          >
+            Klicka för fullskärm
+          </button>
+        ) : null}
+        {onPip ? (
+          <button
+            type="button"
+            data-testid="open-pip"
+            onClick={onPip}
+            className="rounded-full px-2 py-1 hover:bg-white/10"
+          >
+            Öppna flytande fönster
+          </button>
+        ) : null}
+        {onReset ? (
+          <button
+            type="button"
+            data-testid="reset-live"
+            onClick={onReset}
+            className="rounded-full px-2 py-1 hover:bg-white/10"
+          >
+            Återställ
+          </button>
+        ) : null}
         <button
           type="button"
           data-testid="exit-prank"
@@ -271,10 +300,6 @@ export function ScreenSetup({
           detected: screens.detected,
           extended: screens.extended,
         })}
-      </p>
-      <p className="mt-1 text-muted">
-        Fungerar inte fönsterhanteringen kan du öppna ett fönster, dra det till
-        den andra skärmen och trycka F11.
       </p>
       <button
         type="button"

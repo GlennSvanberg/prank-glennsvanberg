@@ -3,12 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { subscribeCommands } from '../../remote/bus'
 import { hejaRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
-import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { speakSwedish } from '../../remote/sounds'
 import { useRemoteHost } from '../../remote/useRemote'
 import { unlockAudio } from '../audio'
-import { SetupFrame, usePrankSession } from '../session'
+import { PrankChrome, SetupFrame, usePrankSession } from '../session'
 import { triggers } from './triggers'
 import type { Sample } from './triggers'
 
@@ -22,7 +21,9 @@ type FrameMessage = {
 export function HejaPrank() {
   const session = usePrankSession()
   const [enabled, setEnabled] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(triggers.map((trigger) => [trigger.id, trigger.defaultOn])),
+    Object.fromEntries(
+      triggers.map((trigger) => [trigger.id, trigger.defaultOn]),
+    ),
   )
   const [sensitivity, setSensitivity] = useState(1)
   const [volume, setVolume] = useState(0.8)
@@ -55,7 +56,10 @@ export function HejaPrank() {
 
   async function openCamera() {
     if (streamRef.current) return streamRef.current
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: true,
+    })
     streamRef.current = stream
     if (videoRef.current) {
       videoRef.current.srcObject = stream
@@ -91,7 +95,9 @@ export function HejaPrank() {
     audio.createMediaStreamSource(stream).connect(analyser)
     if (stream.getVideoTracks().length === 0) return
     const track = stream.getVideoTracks()[0]
-    const worker = new Worker(new URL('./detect.worker.ts', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('./detect.worker.ts', import.meta.url), {
+      type: 'module',
+    })
     const busy = { until: 0 }
     const memory: Record<string, Record<string, number>> = {}
     const cool: Record<string, number> = {}
@@ -127,8 +133,15 @@ export function HejaPrank() {
         memory[trigger.id] = bag
         const result = trigger.step(sample, bag, sensitivityRef.current)
         if (result.holding) holding.push(trigger.label)
-        if (!result.fire || sample.now < busy.until || sample.now < (cool[trigger.id] ?? 0)) continue
-        const wait = trigger.cooldown[0] + Math.random() * (trigger.cooldown[1] - trigger.cooldown[0])
+        if (
+          !result.fire ||
+          sample.now < busy.until ||
+          sample.now < (cool[trigger.id] ?? 0)
+        )
+          continue
+        const wait =
+          trigger.cooldown[0] +
+          Math.random() * (trigger.cooldown[1] - trigger.cooldown[0])
         cool[trigger.id] = sample.now + wait
         busy.until = sample.now + 2200
         playTrigger(trigger.sounds, trigger.speech, volumeRef.current)
@@ -143,14 +156,16 @@ export function HejaPrank() {
       face: `${location.origin}/models/face_landmarker.task`,
     })
     const stop = readFrames(track, video, (bitmap) => {
-      worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [bitmap])
+      worker.postMessage({ type: 'frame', bitmap, ts: performance.now() }, [
+        bitmap,
+      ])
     })
     return () => {
       stop()
       worker.terminate()
       void audio.close()
     }
-  }, [watching])
+  }, [watching, live])
 
   useEffect(() => {
     return subscribeCommands((command) => {
@@ -158,7 +173,9 @@ export function HejaPrank() {
         const group = command.id.slice(5)
         if (group === 'prosit') speakSwedish('Prosit')
         else {
-          const match = triggers.find((trigger) => trigger.sounds.some((sound) => sound.startsWith(group)))
+          const match = triggers.find((trigger) =>
+            trigger.sounds.some((sound) => sound.startsWith(group)),
+          )
           if (match) playTrigger(match.sounds, match.speech, volumeRef.current)
           else playClip(`${group}-1`, volumeRef.current)
         }
@@ -174,18 +191,41 @@ export function HejaPrank() {
     <>
       <RemoteEffects live={live} />
       {live ? (
-        <main className="grid min-h-screen place-items-center bg-black text-white">
+        <main className="min-h-screen bg-black">
           <video ref={videoRef} muted playsInline className="hidden" />
-          <p className="max-w-md px-6 text-center text-sm text-white/70">
-            Minimera det här fönstret eller lägg fliken i eget fönster bakom.
-          </p>
         </main>
       ) : (
         <SetupFrame
-          kicker="Rummet"
           title="Hejaklacken"
-          lede="Kameran tittar medan kollegan jobbar i andra fönster. Minimera fliken efter start. Ingenting spelas in."
           canStart
+          onReset={() => {
+            setEnabled(
+              Object.fromEntries(
+                triggers.map((trigger) => [trigger.id, trigger.defaultOn]),
+              ),
+            )
+            setSensitivity(1)
+            setVolume(0.8)
+            setError('')
+            remote.setEnabled(false)
+          }}
+          aside={
+            <>
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className="h-52 w-full rounded-2xl bg-black object-cover"
+              />
+              <RemoteOffer
+                enabled={remote.enabled}
+                onEnabled={remote.setEnabled}
+                code={remote.code}
+                qr={remote.qr}
+                status={remote.status}
+              />
+            </>
+          }
           onStart={() => {
             void unlockAudio()
             void openCamera()
@@ -193,13 +233,14 @@ export function HejaPrank() {
               .catch(() => setError('Kameran gick inte att öppna.'))
           }}
         >
-          <video ref={videoRef} muted playsInline className="h-40 w-full rounded-xl bg-black object-cover" />
           <button
             type="button"
             className="rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink"
             onClick={() => {
               void unlockAudio()
-              void openCamera().catch(() => setError('Kameran gick inte att öppna.'))
+              void openCamera().catch(() =>
+                setError('Kameran gick inte att öppna.'),
+              )
             }}
           >
             Visa kameran
@@ -211,11 +252,16 @@ export function HejaPrank() {
                   type="checkbox"
                   checked={enabled[trigger.id]}
                   onChange={(event) =>
-                    setEnabled((current) => ({ ...current, [trigger.id]: event.target.checked }))
+                    setEnabled((current) => ({
+                      ...current,
+                      [trigger.id]: event.target.checked,
+                    }))
                   }
                 />
                 {trigger.label}
-                {labels.includes(trigger.label) ? <span className="text-amber">nu</span> : null}
+                {labels.includes(trigger.label) ? (
+                  <span className="text-amber">nu</span>
+                ) : null}
               </label>
             ))}
           </div>
@@ -252,17 +298,19 @@ export function HejaPrank() {
             Test ljud
           </button>
           {error ? <p className="text-sm text-coral">{error}</p> : null}
-          <RemoteOffer
-            enabled={remote.enabled}
-            onEnabled={remote.setEnabled}
-            code={remote.code}
-            url={remote.url}
-            qr={remote.qr}
-            status={remote.status}
-          />
-          <RemoteExtras />
         </SetupFrame>
       )}
+      {live ? (
+        <PrankChrome
+          fullscreen={false}
+          showRefull={false}
+          onExit={() => {
+            streamRef.current?.getTracks().forEach((track) => track.stop())
+            session.exit()
+          }}
+          onRefull={session.enterFullscreen}
+        />
+      ) : null}
     </>
   )
 }
@@ -273,7 +321,11 @@ function playClip(name: string, volume: number) {
   void audio.play()
 }
 
-function playTrigger(sounds: string[], speech: string | undefined, volume: number) {
+function playTrigger(
+  sounds: string[],
+  speech: string | undefined,
+  volume: number,
+) {
   const options = speech ? [...sounds, 'speech'] : sounds
   if (options.length === 0) {
     if (speech) speakSwedish(speech)
@@ -284,14 +336,20 @@ function playTrigger(sounds: string[], speech: string | undefined, volume: numbe
   else if (pick) playClip(pick, volume)
 }
 
-function readFrames(track: MediaStreamTrack, video: HTMLVideoElement, push: (bitmap: ImageBitmap) => void) {
+function readFrames(
+  track: MediaStreamTrack,
+  video: HTMLVideoElement,
+  push: (bitmap: ImageBitmap) => void,
+) {
   const ticks = () => {
     const bag = window as Window & { __hejaTicks?: number }
     bag.__hejaTicks = (bag.__hejaTicks ?? 0) + 1
   }
   const Processor = (
     window as Window & {
-      MediaStreamTrackProcessor?: new (options: { track: MediaStreamTrack }) => {
+      MediaStreamTrackProcessor?: new (options: {
+        track: MediaStreamTrack
+      }) => {
         readable: ReadableStream<VideoFrame>
       }
     }

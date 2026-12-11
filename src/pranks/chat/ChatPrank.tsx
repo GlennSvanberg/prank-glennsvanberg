@@ -3,12 +3,11 @@ import type { ReactNode } from 'react'
 
 import { chatRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
-import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { subscribeCommands } from '../../remote/bus'
 import { useRemoteHost } from '../../remote/useRemote'
 import { playNotify } from '../audio'
-import { SetupFrame, usePrankSession } from '../session'
+import { PrankChrome, SetupFrame, usePrankSession } from '../session'
 import { formatHistory, parseHistory } from './history'
 import { loadChatScripts } from './loadScripts'
 import { pickReply } from './replies'
@@ -109,12 +108,9 @@ export function ChatPrank() {
   const first = scripts[0]
   const [scriptId, setScriptId] = useState(first.id)
   const [sender, setSender] = useState(DEFAULT_SENDER)
-  const [draft, setDraft] = useState(
-    first.messages.map((line) => line.text).join('\n'),
-  )
-  const [historyDraft, setHistoryDraft] = useState(
-    formatHistory(first.history ?? []),
-  )
+  const [draft, setDraft] = useState(first.messages.map((line) => line.text).join('\n'))
+  const [historyDraft, setHistoryDraft] = useState(formatHistory(first.history ?? []))
+  const [run, setRun] = useState(0)
   const selected = scripts.find((script) => script.id === scriptId) ?? first
   const name = sender.trim() || DEFAULT_SENDER
   const lines: ChatLine[] = draft.trim()
@@ -133,11 +129,26 @@ export function ChatPrank() {
       <RemoteEffects live={session.phase === 'live'} />
       {session.phase === 'setup' ? (
         <SetupFrame
-          kicker="Teams"
-          title="Ett fönster som bara pratar"
-          lede="Ett Teams-fönster. Historiken och manuset är redan ifyllda. Nästa steg visar fönstret utan att det lyssnar, så du hinner dra det till rätt skärm. Starta armerar först därefter."
+          title="Teams"
           canStart
           startLabel="Visa fönstret"
+          onReset={() => {
+            const script = scripts[0]
+            setScriptId(script.id)
+            setSender(DEFAULT_SENDER)
+            setDraft(script.messages.map((line) => line.text).join('\n'))
+            setHistoryDraft(formatHistory(script.history ?? []))
+            remote.setEnabled(false)
+          }}
+          aside={
+            <RemoteOffer
+              enabled={remote.enabled}
+              onEnabled={remote.setEnabled}
+              code={remote.code}
+              qr={remote.qr}
+              status={remote.status}
+            />
+          }
           onStart={session.present}
         >
           <label className="grid gap-2 text-sm">
@@ -148,10 +159,6 @@ export function ChatPrank() {
               onChange={(event) => setSender(event.target.value)}
             />
           </label>
-          <p className="text-xs text-muted">
-            Namnet i chatten. Manusnamnet syns bara på knapparna här. Tömmer du
-            fältet används Anna Lindqvist.
-          </p>
           <div className="flex flex-wrap gap-2">
             {scripts.map((script) => (
               <button
@@ -177,13 +184,8 @@ export function ChatPrank() {
               onChange={(event) => setHistoryDraft(event.target.value)}
             />
           </label>
-          <p className="text-xs text-muted">
-            Förifylld från manuset. En rad per meddelande. Börja med &gt; för
-            kollegans egna. Tid i hakparentes, till exempel [igår 16:42]. Tömmer
-            du fältet används manusets historik.
-          </p>
           <label className="grid gap-2 text-sm">
-            Nya meddelanden, en rad per meddelande
+            Nya meddelanden
             <textarea
               value={draft}
               rows={8}
@@ -191,18 +193,10 @@ export function ChatPrank() {
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>
-          <RemoteOffer
-            enabled={remote.enabled}
-            onEnabled={remote.setEnabled}
-            code={remote.code}
-            url={remote.url}
-            qr={remote.qr}
-            status={remote.status}
-          />
-          <RemoteExtras />
         </SetupFrame>
       ) : (
         <ChatStage
+          key={run}
           sender={name}
           lines={lines}
           historyText={historyText}
@@ -234,6 +228,14 @@ export function ChatPrank() {
             Starta
           </button>
         </div>
+      ) : null}
+      {session.phase === 'live' ? (
+        <PrankChrome
+          fullscreen={session.fullscreen}
+          onExit={session.exit}
+          onRefull={session.enterFullscreen}
+          onReset={() => setRun((value) => value + 1)}
+        />
       ) : null}
     </>
   )

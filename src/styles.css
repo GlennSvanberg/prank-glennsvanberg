@@ -98,10 +98,14 @@ textarea {
 .home-card {
   border-color: #e4ddd0;
   background: #fffdf8;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease;
 }
 
 .home-card:hover {
   border-color: #ffb020;
+  transform: translateY(-2px);
 }
 
 @media (prefers-color-scheme: dark) {

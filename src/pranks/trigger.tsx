@@ -181,38 +181,12 @@ export function TriggerFields({
   value: TriggerChoice
   onChange: (next: TriggerChoice) => void
 }) {
-  const [permission, setPermission] = useState<
-    'prompt' | 'granted' | 'denied' | 'missing'
-  >('prompt')
-
-  useEffect(() => {
-    if (!idleCtor()) {
-      setPermission('missing')
-      return
-    }
-    navigator.permissions
-      .query({ name: 'idle-detection' as PermissionName })
-      .then((status) => {
-        if (status.state === 'granted') setPermission('granted')
-        else if (status.state === 'denied') setPermission('denied')
-        else setPermission('prompt')
-      })
-      .catch(() => setPermission('prompt'))
-  }, [])
-
   const options: { id: TriggerMode; label: string }[] = [
     { id: 'now', label: 'Direkt' },
     { id: 'unlock', label: 'När han låser upp datorn' },
     { id: 'return', label: 'När han kommer tillbaka' },
-    { id: 'remote', label: 'Från fjärrkontrollen' },
+    { id: 'remote', label: 'Fjärrutlösare' },
   ]
-
-  let status = 'IdleDetector finns. Start frågar om lov.'
-  if (permission === 'missing')
-    status = 'IdleDetector saknas. Reserven används.'
-  if (permission === 'granted') status = 'IdleDetector är tillåten.'
-  if (permission === 'denied')
-    status = 'Behörigheten är nekad. Reserven används.'
 
   return (
     <fieldset className="grid gap-3 text-sm">
@@ -229,16 +203,9 @@ export function TriggerFields({
           </button>
         ))}
       </div>
-      <p data-testid="idle-status">{status}</p>
-      {value.mode === 'unlock' ? (
-        <p>
-          Starta, tryck Win+L, gå. Sidan ligger i fullskärm och väntar. Två
-          sekunder efter upplåsningen börjar effekten.
-        </p>
-      ) : null}
       {value.mode === 'return' ? (
         <label className="grid gap-2">
-          Tröskel, minuter
+          Minuter
           <input
             type="range"
             min={1}
@@ -248,19 +215,8 @@ export function TriggerFields({
               onChange({ ...value, idleMinutes: Number(event.target.value) })
             }
           />
-          <span>{value.idleMinutes} min</span>
+          <span>{value.idleMinutes}</span>
         </label>
-      ) : null}
-      {value.mode === 'return' &&
-      permission !== 'granted' &&
-      permission !== 'prompt' ? (
-        <p>
-          Reserv: ingen mus eller tangent på sidan i {value.idleMinutes}{' '}
-          minuter, sedan första rörelsen.
-        </p>
-      ) : null}
-      {value.mode === 'remote' ? (
-        <p>Inget händer förrän du trycker på telefonen.</p>
       ) : null}
     </fieldset>
   )
