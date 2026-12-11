@@ -33,6 +33,15 @@ const EFFECTS: { id: EffectChoice; name: string }[] = [
   { id: 'random', name: 'Slumpa' },
 ]
 
+function armWatch(choice: TriggerChoice): TriggerWatch {
+  if (choice.mode === 'return') return { mode: 'activity' }
+  return beginTrigger(choice)
+}
+
+function sharedTrigger(choice: TriggerChoice) {
+  return choice.mode === 'return' ? 'activity' : choice.mode
+}
+
 function kindFor(
   choice: EffectChoice,
   mode: RandomMode,
@@ -142,11 +151,11 @@ export function ScreenshotPrank() {
             </>
           }
           onStart={() => {
-            setWatch(beginTrigger(trigger))
+            setWatch(armWatch(trigger))
             session.start()
             void screens.launch('/skarmdump', {
               effect: choice,
-              trigger: trigger.mode,
+              trigger: sharedTrigger(trigger),
               minutes: String(trigger.idleMinutes),
             })
           }}
@@ -199,13 +208,17 @@ export function ScreenshotPrank() {
               </button>
             </div>
           ) : null}
-          <TriggerFields value={trigger} onChange={setTrigger} />
+          <TriggerFields
+            value={trigger}
+            onChange={setTrigger}
+            returnTimer={false}
+          />
           <ScreenSetup
             screens={screens}
             path="/skarmdump"
             extra={{
               effect: choice,
-              trigger: trigger.mode,
+              trigger: sharedTrigger(trigger),
               minutes: String(trigger.idleMinutes),
             }}
           />

@@ -27,11 +27,16 @@ type IdleDetectorCtor = {
 export type TriggerWatch =
   | { mode: 'now' }
   | { mode: 'remote' }
+  | { mode: 'activity' }
   | {
       mode: 'unlock' | 'return'
       detector: Promise<IdleDetectorInstance | null>
       minutes: number
     }
+
+const ARM_GRACE_MS = 1800
+const RETURN_MOVE_PX = 8
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta'])
 
 type Channel = {
   post: (packet: { type: string }) => void
@@ -69,9 +74,67 @@ export function beginTrigger(choice: TriggerChoice): TriggerWatch {
 
 /** Secondary windows wait for the primary's broadcast, except Direkt. */
 export function secondaryWatch(trigger: string | null): TriggerWatch {
+  if (trigger === 'activity') return { mode: 'activity' }
   if (trigger === 'unlock' || trigger === 'return' || trigger === 'remote')
     return { mode: 'remote' }
   return { mode: 'now' }
+}
+
+function isExitChord(event: KeyboardEvent) {
+  return event.ctrlKey && event.shiftKey && event.key === 'Backspace'
+}
+
+function watchActivity(release: () => void) {
+  const started = performance.now()
+  let anchor: { x: number; y: number } | null = null
+  let tripped = false
+
+  const detach = () => {
+    window.removeEventListener('pointermove', onPointer)
+    window.removeEventListener('mousemove', onPointer)
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('touchstart', onTouch)
+  }
+
+  const finish = () => {
+    if (tripped || performance.now() - started < ARM_GRACE_MS) return
+    tripped = true
+    detach()
+    release()
+  }
+
+  const onPointer = (event: Event) => {
+    if (!(event instanceof MouseEvent)) return
+    if (event instanceof PointerEvent && event.pointerType === 'touch') return
+    const point = { x: event.clientX, y: event.clientY }
+    if (performance.now() - started < ARM_GRACE_MS) {
+      anchor = point
+      return
+    }
+    if (!anchor) {
+      const jump = Math.hypot(event.movementX, event.movementY)
+      anchor = point
+      if (jump >= RETURN_MOVE_PX) finish()
+      return
+    }
+    if (Math.hypot(point.x - anchor.x, point.y - anchor.y) < RETURN_MOVE_PX)
+      return
+    finish()
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.repeat || MODIFIER_KEYS.has(event.key) || isExitChord(event))
+      return
+    finish()
+  }
+
+  const onTouch = () => finish()
+
+  window.addEventListener('pointermove', onPointer)
+  window.addEventListener('mousemove', onPointer)
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('touchstart', onTouch)
+  return detach
 }
 
 function startFallback(minutes: number, release: () => void) {
@@ -104,6 +167,13 @@ function watchRelease(watch: TriggerWatch, release: () => void) {
     if (command.id === 'fire' || command.id === 'scare') release()
   })
   if (watch.mode === 'remote') return () => unlisten()
+  if (watch.mode === 'activity') {
+    const stopActivity = watchActivity(release)
+    return () => {
+      stopActivity()
+      unlisten()
+    }
+  }
   let cancelled = false
   void watch.detector.then((detector) => {
     if (cancelled) return
@@ -177,9 +247,11 @@ export function useHolding(watch: TriggerWatch, screens: Channel) {
 export function TriggerFields({
   value,
   onChange,
+  returnTimer = true,
 }: {
   value: TriggerChoice
   onChange: (next: TriggerChoice) => void
+  returnTimer?: boolean
 }) {
   const options: { id: TriggerMode; label: string }[] = [
     { id: 'now', label: 'Direkt' },
@@ -203,7 +275,7 @@ export function TriggerFields({
           </button>
         ))}
       </div>
-      {value.mode === 'return' ? (
+      {value.mode === 'return' && returnTimer ? (
         <label className="grid gap-2">
           Minuter
           <input
