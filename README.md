@@ -4,17 +4,19 @@ Harmless office pranks for [prank.glennsvanberg.se](https://prank.glennsvanberg.
 
 ## Pranks
 
-| Route | What happens |
-| --- | --- |
-| `/` | The word Prank, then categories. Each card is only a short name. |
-| `/teams` | A new-Teams window. Place it, then press Starta to arm. `/chatt` redirects here. History is already on screen; after a short pause the first move starts new messages. |
-| `/skarmdump` | A pasted screenshot, shown 1:1. An utlösare chooses when it melts, cracks, or explodes. |
-| `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. Same utlösare, including the blue screen. |
-| `/stang` | A black screen and a close button that slips away. |
-| `/jumpscare` | Fullscreen wait, then a cartoon face or your own picture, a yell, and a calm emoji. |
-| `/hejaklacken` | The webcam watches body language and plays sounds while the tab sits in the background. |
-| `/pushnotis` | A Chrome notification that still arrives after the tab is closed. The phone page is `/pushnotis/remote`. |
-| `/remote/:id` | The phone for the live pranks. It follows the mode the computer is in. |
+| Route          | What happens                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`            | The word Prank, then categories. Each card is only a short name.                                                                                                       |
+| `/teams`       | A new-Teams window. Place it, then press Starta to arm. `/chatt` redirects here. History is already on screen; after a short pause the first move starts new messages. |
+| `/skarmdump`   | A pasted screenshot, shown 1:1. An utlösare chooses when it melts, cracks, or explodes.                                                                                |
+| `/uppdatering` | A Windows-style update that creeps, sticks near 99%, and can go blue. Same utlösare, including the blue screen.                                                        |
+| `/stang`       | A black screen and a close button that slips away.                                                                                                                     |
+| `/jumpscare`   | Fullscreen wait, then a cartoon face or your own picture, a yell, and a calm emoji.                                                                                    |
+| `/hejaklacken` | The webcam watches body language and plays sounds while the tab sits in the background.                                                                                |
+| `/ljudboard`   | Sounds, Swedish speech, and an OS notification from a hidden or minimized tab.                                                                                         |
+| `/fonster`     | A Document Picture-in-Picture window that stays above other apps.                                                                                                      |
+| `/pushnotis`   | A Chrome notification that still arrives after the tab is closed. The phone page is `/pushnotis/remote`.                                                               |
+| `/remote/:id`  | The phone for the live pranks. It follows the mode the computer is in.                                                                                                 |
 
 **Esc** only leaves fullscreen. The secret exit on the fullscreen pranks is **Ctrl + Shift + Backspace**. Hejaklacken ends when the tab is closed.
 
@@ -52,7 +54,7 @@ remote: [
 ]
 ```
 
-`mode` is `background` (the tab is hidden), `foreground` (the page is visible), `pip` (the floating window is open), or `always`. The phone enables only the tools for the mode the computer reports. The live scene subscribes with `subscribeCommands` from `src/remote/bus.ts` and handles its own ids. Shared tools (soundboard, speech, notifications, ghost cursor, fly, sabotage, battery, Teams call, floating-window skins) are handled by `RemoteEffects`.
+`mode` is `background` (the tab is hidden), `foreground` (the page is visible), `pip` (the floating window is open), or `always`. The phone enables only the tools for the mode the computer reports. The live scene subscribes with `subscribeCommands` from `src/remote/bus.ts` and handles its own ids. Shared tools (soundboard, speech, OS notifications, and floating-window skins) are handled by `RemoteEffects`.
 
 The phone link is `/remote/` plus a four-character code. That code is the PeerJS id (`prank-CODE`) on PeerJS's public broker. `src/remote/transport.ts` is the only file that knows about PeerJS. Swap that file for Convex or Supabase Realtime if a network blocks WebRTC. The phone shows **Ansluten** or **Frånkopplad**, and a heartbeat reconnects.
 
@@ -60,7 +62,7 @@ The phone link is `/remote/` plus a four-character code. That code is the PeerJS
 
 **Bakgrund.** Leave the tab open but not focused. Start has already unlocked audio and a quiet tone keeps it from being throttled. On the phone, use the soundboard, Swedish speech, and a real OS notification. Allow notifications from the setup screen first. Hejaklacken's triggers live in this mode: minimize the tab and let the colleague work.
 
-**Förgrund.** The prank page is visible, usually fullscreen. The phone's touchpad moves a drawn cursor, typed text appears in a notepad, the joystick steers a fly, and the sabotage buttons tilt, dim, shake, or invert the page. Battery and the incoming Teams call are here too, plus that prank's own buttons (melt, 99%, move the close button, and so on).
+**Förgrund.** The prank page is visible, usually fullscreen. Skärmdump, Uppdatering, Stängknappen, Jumpscare, and Teams keep their own buttons here (melt, 99%, move the close button, jumpscare, next message). Those pages need to stay in front.
 
 **Flytande fönster.** In Chrome or Edge, press **Öppna flytande fönster** before you leave. That calls `documentPictureInPicture.requestWindow`. The phone then switches the little window between a gray "Windows Update" idle, a Teams line, a sticky note, a restart warning, a fly, and a pair of eyes. Move and resize are best-effort (`moveTo` / `resizeTo`). Other browsers hide the button and show a short note.
 
@@ -107,7 +109,7 @@ Fullscreen cannot start without a gesture, so Start always enters fullscreen and
 
 ## Sounds
 
-The soundboard (fart, burp, yawn, laugh, applause, "nej nej nej", cat, phone, error ding, USB in/out, ringing) is synthesized in `src/remote/sounds.ts`. Hejaklacken's wav files are generated by `scripts/make-sounds.mjs`. The jumpscare yell and air horn are synthesized in `src/pranks/audio.ts`. All of these are original and released as CC0. They are not recordings from Windows or Teams. The Teams call button embeds the public YouTube film after **Svara**; the ringtone itself is the synthesized one.
+The soundboard (fart, burp, yawn, laugh, applause, "nej nej nej", cat, phone, error ding, USB in/out, ringing) is synthesized in `src/remote/sounds.ts`. Hejaklacken's wav files are generated by `scripts/make-sounds.mjs`. The jumpscare yell and air horn are synthesized in `src/pranks/audio.ts`. All of these are original and released as CC0. They are not recordings from Windows or Teams.
 
 ## Pushnotis
 

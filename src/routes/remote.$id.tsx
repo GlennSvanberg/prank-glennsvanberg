@@ -1,18 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
 
 import {
-  callActions,
   chatRemoteActions,
   exitAction,
   hejaRemoteActions,
   jumpscareRemoteActions,
   ljudboardActions,
-  sabotageActions,
   screenshotRemoteActions,
   stangRemoteActions,
-  typistActions,
   updateRemoteActions,
   windowActions,
 } from '@/remote/catalog'
@@ -33,12 +29,8 @@ export const Route = createFileRoute('/remote/$id')({
 
 const previews: Record<string, { name: string; actions: RemoteAction[] }> = {
   background: { name: 'Ljudboard', actions: ljudboardActions },
-  foreground: { name: 'Skärmsabotage', actions: sabotageActions },
   pip: { name: 'Flytande fönster', actions: windowActions },
   ljudboard: { name: 'Ljudboard', actions: ljudboardActions },
-  skarmsabotage: { name: 'Skärmsabotage', actions: sabotageActions },
-  spokskrivare: { name: 'Spökskrivare', actions: typistActions },
-  samtal: { name: 'Falskt Teams-samtal', actions: callActions },
   fonster: { name: 'Flytande fönster', actions: windowActions },
   skarmdump: { name: 'Skärmdump', actions: screenshotRemoteActions },
   uppdatering: { name: 'Uppdatering', actions: updateRemoteActions },
@@ -70,9 +62,6 @@ function RemotePage() {
   const [texts, setTexts] = useState<Record<string, string>>({
     say: '',
     notify: 'Har du en minut?',
-    typist: '',
-    call: 'Chefen',
-    'fake-toast': 'Möte om 2 minuter',
     'pip:sticky': '',
   })
   const [titles, setTitles] = useState('Microsoft Teams')
@@ -114,19 +103,13 @@ function RemotePage() {
     return () => transport.close()
   }, [id])
 
-  function send(
-    action: RemoteAction,
-    extra?: { x?: number; y?: number; click?: boolean },
-  ) {
+  function send(action: RemoteAction) {
     transportRef.current?.send({
       type: 'command',
       id: action.id,
       text: texts[action.id],
       title: action.id === 'notify' ? titles : undefined,
       value: action.input === 'toggle' ? !action.value : undefined,
-      x: extra?.x,
-      y: extra?.y,
-      click: extra?.click,
     })
   }
 
@@ -175,7 +158,7 @@ function RemotePage() {
                   }))
                 }
                 onTitle={setTitles}
-                onSend={(extra) => send(group.item, extra)}
+                onSend={() => send(group.item)}
               />
             ),
           )}
@@ -232,30 +215,8 @@ function ActionControl(props: {
   title: string
   onText: (value: string) => void
   onTitle: (value: string) => void
-  onSend: (extra?: { x?: number; y?: number; click?: boolean }) => void
+  onSend: () => void
 }) {
-  if (props.action.input === 'pad') {
-    return (
-      <div className="grid gap-2">
-        <p className="text-sm text-white/60">{props.action.label}</p>
-        <Pad
-          enabled={props.enabled}
-          onPoint={(x, y, click) => props.onSend({ x, y, click })}
-        />
-      </div>
-    )
-  }
-  if (props.action.input === 'stick') {
-    return (
-      <div className="grid gap-2">
-        <p className="text-sm text-white/60">{props.action.label}</p>
-        <Stick
-          enabled={props.enabled}
-          onMove={(x, y) => props.onSend({ x, y })}
-        />
-      </div>
-    )
-  }
   return (
     <div className="grid gap-2">
       {props.action.id === 'notify' ? (
@@ -327,64 +288,5 @@ function TextTool(props: {
         onSend={props.onSend}
       />
     </div>
-  )
-}
-
-function point(event: PointerEvent<HTMLDivElement>) {
-  const rect = event.currentTarget.getBoundingClientRect()
-  return {
-    x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
-    y: Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height)),
-  }
-}
-
-function Pad(props: {
-  enabled: boolean
-  onPoint: (x: number, y: number, click: boolean) => void
-}) {
-  return (
-    <div
-      className={`h-44 rounded-2xl bg-white/10 ${props.enabled ? '' : 'opacity-40'}`}
-      onPointerDown={(event) => {
-        if (!props.enabled) return
-        const spot = point(event)
-        props.onPoint(spot.x, spot.y, false)
-      }}
-      onPointerMove={(event) => {
-        if (!props.enabled || event.buttons === 0) return
-        const spot = point(event)
-        props.onPoint(spot.x, spot.y, false)
-      }}
-      onPointerUp={(event) => {
-        if (!props.enabled) return
-        const spot = point(event)
-        props.onPoint(spot.x, spot.y, true)
-      }}
-    />
-  )
-}
-
-function Stick(props: {
-  enabled: boolean
-  onMove: (x: number, y: number) => void
-}) {
-  return (
-    <div
-      className={`h-36 rounded-2xl bg-white/10 ${props.enabled ? '' : 'opacity-40'}`}
-      onPointerDown={(event) => {
-        if (!props.enabled) return
-        const spot = point(event)
-        props.onMove(spot.x * 2 - 1, spot.y * 2 - 1)
-      }}
-      onPointerMove={(event) => {
-        if (!props.enabled || event.buttons === 0) return
-        const spot = point(event)
-        props.onMove(spot.x * 2 - 1, spot.y * 2 - 1)
-      }}
-      onPointerUp={() => {
-        if (!props.enabled) return
-        props.onMove(0, 0)
-      }}
-    />
   )
 }

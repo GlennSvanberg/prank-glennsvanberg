@@ -16,10 +16,7 @@ import { Route as HejaklackenRouteImport } from './routes/hejaklacken'
 import { Route as JumpscareRouteImport } from './routes/jumpscare'
 import { Route as LjudboardRouteImport } from './routes/ljudboard'
 import { Route as PushnotisRouteImport } from './routes/pushnotis'
-import { Route as SamtalRouteImport } from './routes/samtal'
 import { Route as SkarmdumpRouteImport } from './routes/skarmdump'
-import { Route as SkarmsabotageRouteImport } from './routes/skarmsabotage'
-import { Route as SpokskrivareRouteImport } from './routes/spokskrivare'
 import { Route as StangRouteImport } from './routes/stang'
 import { Route as TeamsRouteImport } from './routes/teams'
 import { Route as UppdateringRouteImport } from './routes/uppdatering'
@@ -64,24 +61,9 @@ const PushnotisRoute = PushnotisRouteImport.update({
   path: '/pushnotis',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SamtalRoute = SamtalRouteImport.update({
-  id: '/samtal',
-  path: '/samtal',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SkarmdumpRoute = SkarmdumpRouteImport.update({
   id: '/skarmdump',
   path: '/skarmdump',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SkarmsabotageRoute = SkarmsabotageRouteImport.update({
-  id: '/skarmsabotage',
-  path: '/skarmsabotage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SpokskrivareRoute = SpokskrivareRouteImport.update({
-  id: '/spokskrivare',
-  path: '/spokskrivare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StangRoute = StangRouteImport.update({
@@ -133,10 +115,7 @@ export interface FileRoutesByFullPath {
   '/jumpscare': typeof JumpscareRoute
   '/ljudboard': typeof LjudboardRoute
   '/pushnotis': typeof PushnotisRouteWithChildren
-  '/samtal': typeof SamtalRoute
   '/skarmdump': typeof SkarmdumpRoute
-  '/skarmsabotage': typeof SkarmsabotageRoute
-  '/spokskrivare': typeof SpokskrivareRoute
   '/stang': typeof StangRoute
   '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
@@ -154,10 +133,7 @@ export interface FileRoutesByTo {
   '/jumpscare': typeof JumpscareRoute
   '/ljudboard': typeof LjudboardRoute
   '/pushnotis': typeof PushnotisRouteWithChildren
-  '/samtal': typeof SamtalRoute
   '/skarmdump': typeof SkarmdumpRoute
-  '/skarmsabotage': typeof SkarmsabotageRoute
-  '/spokskrivare': typeof SpokskrivareRoute
   '/stang': typeof StangRoute
   '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
@@ -176,10 +152,7 @@ export interface FileRoutesById {
   '/jumpscare': typeof JumpscareRoute
   '/ljudboard': typeof LjudboardRoute
   '/pushnotis': typeof PushnotisRouteWithChildren
-  '/samtal': typeof SamtalRoute
   '/skarmdump': typeof SkarmdumpRoute
-  '/skarmsabotage': typeof SkarmsabotageRoute
-  '/spokskrivare': typeof SpokskrivareRoute
   '/stang': typeof StangRoute
   '/teams': typeof TeamsRoute
   '/uppdatering': typeof UppdateringRoute
@@ -199,10 +172,7 @@ export interface FileRouteTypes {
     | '/jumpscare'
     | '/ljudboard'
     | '/pushnotis'
-    | '/samtal'
     | '/skarmdump'
-    | '/skarmsabotage'
-    | '/spokskrivare'
     | '/stang'
     | '/teams'
     | '/uppdatering'
@@ -220,10 +190,7 @@ export interface FileRouteTypes {
     | '/jumpscare'
     | '/ljudboard'
     | '/pushnotis'
-    | '/samtal'
     | '/skarmdump'
-    | '/skarmsabotage'
-    | '/spokskrivare'
     | '/stang'
     | '/teams'
     | '/uppdatering'
@@ -241,10 +208,7 @@ export interface FileRouteTypes {
     | '/jumpscare'
     | '/ljudboard'
     | '/pushnotis'
-    | '/samtal'
     | '/skarmdump'
-    | '/skarmsabotage'
-    | '/spokskrivare'
     | '/stang'
     | '/teams'
     | '/uppdatering'
@@ -263,10 +227,7 @@ export interface RootRouteChildren {
   JumpscareRoute: typeof JumpscareRoute
   LjudboardRoute: typeof LjudboardRoute
   PushnotisRoute: typeof PushnotisRouteWithChildren
-  SamtalRoute: typeof SamtalRoute
   SkarmdumpRoute: typeof SkarmdumpRoute
-  SkarmsabotageRoute: typeof SkarmsabotageRoute
-  SpokskrivareRoute: typeof SpokskrivareRoute
   StangRoute: typeof StangRoute
   TeamsRoute: typeof TeamsRoute
   UppdateringRoute: typeof UppdateringRoute
@@ -326,32 +287,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PushnotisRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/samtal': {
-      id: '/samtal'
-      path: '/samtal'
-      fullPath: '/samtal'
-      preLoaderRoute: typeof SamtalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/skarmdump': {
       id: '/skarmdump'
       path: '/skarmdump'
       fullPath: '/skarmdump'
       preLoaderRoute: typeof SkarmdumpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/skarmsabotage': {
-      id: '/skarmsabotage'
-      path: '/skarmsabotage'
-      fullPath: '/skarmsabotage'
-      preLoaderRoute: typeof SkarmsabotageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/spokskrivare': {
-      id: '/spokskrivare'
-      path: '/spokskrivare'
-      fullPath: '/spokskrivare'
-      preLoaderRoute: typeof SpokskrivareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stang': {
@@ -435,10 +375,7 @@ const rootRouteChildren: RootRouteChildren = {
   JumpscareRoute: JumpscareRoute,
   LjudboardRoute: LjudboardRoute,
   PushnotisRoute: PushnotisRouteWithChildren,
-  SamtalRoute: SamtalRoute,
   SkarmdumpRoute: SkarmdumpRoute,
-  SkarmsabotageRoute: SkarmsabotageRoute,
-  SpokskrivareRoute: SpokskrivareRoute,
   StangRoute: StangRoute,
   TeamsRoute: TeamsRoute,
   UppdateringRoute: UppdateringRoute,

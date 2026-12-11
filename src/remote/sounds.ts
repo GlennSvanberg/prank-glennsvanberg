@@ -242,23 +242,12 @@ export function playSound(id: string) {
   else if (id === 'teams') teamsRing()
 }
 
-export function playKeyClick() {
-  const ctx = getAudioContext()
-  const now = ctx.currentTime
-  tone(ctx, now, 1800, 0.03, 0.05, 'square')
-}
-
-export function playBuzz() {
-  const ctx = getAudioContext()
-  const now = ctx.currentTime
-  const osc = tone(ctx, now, 180, 0.45, 0.08, 'sawtooth')
-  osc.frequency.linearRampToValueAtTime(90, now + 0.45)
-}
-
 export function speakSwedish(text: string) {
   const utter = new SpeechSynthesisUtterance(text)
   utter.lang = 'sv-SE'
-  const voice = speechSynthesis.getVoices().find((item) => item.lang.startsWith('sv'))
+  const voice = speechSynthesis
+    .getVoices()
+    .find((item) => item.lang.startsWith('sv'))
   if (voice) utter.voice = voice
   speechSynthesis.speak(utter)
 }

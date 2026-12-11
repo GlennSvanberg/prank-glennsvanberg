@@ -15,26 +15,6 @@ export const backgroundActions: RemoteAction[] = [
   { id: 'notify', label: 'OS-notis', input: 'text', mode: background },
 ]
 
-export const foregroundActions: RemoteAction[] = [
-  { id: 'cursor', label: 'Spökpekare', input: 'pad', mode: foreground },
-  {
-    id: 'typist',
-    label: 'Skriv i Anteckningar',
-    input: 'text',
-    mode: foreground,
-  },
-  { id: 'fly', label: 'Fluga', input: 'stick', mode: foreground },
-  { id: 'tilt', label: 'Luta 1°', mode: foreground },
-  { id: 'pixel', label: 'Död pixel', mode: foreground },
-  { id: 'dim', label: 'Dimma', mode: foreground },
-  { id: 'shake', label: 'Jordbävning', mode: foreground },
-  { id: 'invert', label: 'Invertera', mode: foreground },
-  { id: 'upside', label: 'Upp och ner', mode: foreground },
-  { id: 'battery', label: 'Batteri tar slut', mode: foreground },
-  { id: 'call', label: 'Teams-samtal', input: 'text', mode: foreground },
-  { id: 'fake-toast', label: 'Fejkad notis', input: 'text', mode: foreground },
-]
-
 export const pipActions: RemoteAction[] = [
   { id: 'pip:idle', label: 'Viloläge', mode: pip },
   { id: 'pip:teams', label: 'Teams-ruta', mode: pip },
@@ -159,34 +139,6 @@ export const exitAction: RemoteAction = {
   mode: 'always',
 }
 
-const sabotageIds = new Set([
-  'cursor',
-  'fly',
-  'tilt',
-  'pixel',
-  'dim',
-  'shake',
-  'invert',
-  'upside',
-  'battery',
-])
-
 export const ljudboardActions: RemoteAction[] = backgroundActions
-
-export const sabotageActions: RemoteAction[] = [
-  ...foregroundActions.filter((action) => sabotageIds.has(action.id)),
-  { id: 'reset', label: 'Återställ', mode: foreground },
-]
-
-export const typistActions: RemoteAction[] = [
-  { id: 'typist', label: 'Skriv', input: 'text', mode: foreground },
-  { id: 'reset', label: 'Återställ', mode: foreground },
-]
-
-export const callActions: RemoteAction[] = [
-  { id: 'call', label: 'Teams-samtal', input: 'text', mode: foreground },
-  { id: 'fake-toast', label: 'Fejkad notis', input: 'text', mode: foreground },
-  { id: 'reset', label: 'Återställ', mode: foreground },
-]
 
 export const windowActions: RemoteAction[] = pipActions

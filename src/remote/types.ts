@@ -3,7 +3,7 @@ export type RemoteMode = 'background' | 'foreground' | 'pip' | 'always'
 export type RemoteAction = {
   id: string
   label: string
-  input?: 'text' | 'toggle' | 'pad' | 'stick'
+  input?: 'text' | 'toggle'
   value?: boolean
   mode: RemoteMode
 }
@@ -29,9 +29,6 @@ export type CommandMessage = {
   text?: string
   title?: string
   value?: boolean
-  x?: number
-  y?: number
-  click?: boolean
 }
 
 export type LinkStatus = 'connecting' | 'connected' | 'disconnected'
