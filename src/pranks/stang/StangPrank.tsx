@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { subscribeCommands } from '../../remote/bus'
+import { publishCommand, subscribeCommands } from '../../remote/bus'
 import { stangRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
-import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { useRemoteHost } from '../../remote/useRemote'
 import { useMultiScreen } from '../multiScreen'
-import { PrankChrome, ScreenSetup, SetupFrame, usePrankSession } from '../session'
+import {
+  PrankChrome,
+  ScreenSetup,
+  SetupFrame,
+  usePrankSession,
+} from '../session'
 
 type Spot = { x: number; y: number; screen: number; wobble: boolean }
 
@@ -25,39 +29,52 @@ export function StangPrank() {
 
   return (
     <>
-      <RemoteEffects live={session.phase === 'live' || screens.role === 'secondary'} />
+      <RemoteEffects
+        live={session.phase === 'live' || screens.role === 'secondary'}
+      />
       {session.phase === 'setup' && screens.role === 'primary' ? (
         <SetupFrame
-          kicker="Stängknappen"
-          title="Den går inte att träffa"
-          lede="En svart skärm och en röd Stäng-knapp som flyr. Den går att klicka i två sekunder om fjärrkontrollen fryser den."
+          title="Stängknappen"
           canStart
+          onReset={() => remote.setEnabled(false)}
+          aside={
+            <RemoteOffer
+              enabled={remote.enabled}
+              onEnabled={remote.setEnabled}
+              code={remote.code}
+              qr={remote.qr}
+              status={remote.status}
+            />
+          }
           onStart={() => {
             session.start()
             void screens.launch('/stang', {})
           }}
         >
           <ScreenSetup screens={screens} path="/stang" extra={{}} />
-          <RemoteOffer
-            enabled={remote.enabled}
-            onEnabled={remote.setEnabled}
-            code={remote.code}
-            url={remote.url}
-            qr={remote.qr}
-            status={remote.status}
-          />
-          <RemoteExtras />
         </SetupFrame>
       ) : (
         <StangStage screens={screens} />
       )}
-      <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
+      {session.phase === 'live' ? (
+        <PrankChrome
+          fullscreen={session.fullscreen}
+          onExit={session.exit}
+          onRefull={session.enterFullscreen}
+          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
+        />
+      ) : null}
     </>
   )
 }
 
 function StangStage(props: { screens: ReturnType<typeof useMultiScreen> }) {
-  const [spot, setSpot] = useState<Spot>({ x: 0.7, y: 0.3, screen: 0, wobble: false })
+  const [spot, setSpot] = useState<Spot>({
+    x: 0.7,
+    y: 0.3,
+    screen: 0,
+    wobble: false,
+  })
   const [note, setNote] = useState('')
   const frozen = useRef(0)
   const escapes = useRef(0)
@@ -77,7 +94,9 @@ function StangStage(props: { screens: ReturnType<typeof useMultiScreen> }) {
     }, 280)
     escapes.current += 1
     const jump = (props.screens.detected ?? 1) > 1 && Math.random() < 0.35
-    const screen = jump ? (spot.screen + 1) % Math.max(props.screens.detected ?? 2, 2) : spot.screen
+    const screen = jump
+      ? (spot.screen + 1) % Math.max(props.screens.detected ?? 2, 2)
+      : spot.screen
     place({
       x: 0.08 + Math.random() * 0.84,
       y: 0.08 + Math.random() * 0.8,
@@ -110,12 +129,22 @@ function StangStage(props: { screens: ReturnType<typeof useMultiScreen> }) {
     return subscribeCommands((command) => {
       if (command.id === 'move') flee()
       if (command.id === 'freeze') frozen.current = Date.now() + 2000
+      if (command.id === 'reset') {
+        escapes.current = 0
+        const next = { x: 0.62, y: 0.28, screen: 0, wobble: false }
+        setSpot(next)
+        props.screens.post({ type: 'button', ...next })
+      }
     })
   }, [])
 
   useEffect(() => {
     const block = (event: KeyboardEvent) => {
-      if (event.key === 'Tab' || event.key === 'Enter' || event.key === 'Escape') {
+      if (
+        event.key === 'Tab' ||
+        event.key === 'Enter' ||
+        event.key === 'Escape'
+      ) {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -162,7 +191,11 @@ function StangStage(props: { screens: ReturnType<typeof useMultiScreen> }) {
           Stäng
         </button>
       ) : null}
-      {note ? <p className="absolute bottom-8 left-1/2 -translate-x-1/2 text-xs text-white/70">{note}</p> : null}
+      {note ? (
+        <p className="absolute bottom-8 left-1/2 -translate-x-1/2 text-xs text-white/70">
+          {note}
+        </p>
+      ) : null}
     </main>
   )
 }

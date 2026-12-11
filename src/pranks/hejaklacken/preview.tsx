@@ -2,25 +2,14 @@ import type { RefObject } from 'react'
 
 import type { Trigger, TriggerIcon } from './triggers'
 
-export function HejaPreview({
+export function HejaCamera({
   videoRef,
   cameraLive,
   opening,
   pose,
   face,
   notes,
-  triggers,
-  enabled,
-  levels,
-  sensitivity,
-  volume,
-  testSound,
   onOpenCamera,
-  onToggle,
-  onSensitivity,
-  onVolume,
-  onTestSound,
-  onPreviewSound,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>
   cameraLive: boolean
@@ -28,18 +17,7 @@ export function HejaPreview({
   pose: boolean
   face: boolean
   notes: Array<{ tone: 'muted' | 'bad'; text: string }>
-  triggers: Trigger[]
-  enabled: Record<string, boolean>
-  levels: Record<string, number>
-  sensitivity: number
-  volume: number
-  testSound: boolean
   onOpenCamera: () => void
-  onToggle: (id: string, value: boolean) => void
-  onSensitivity: (value: number) => void
-  onVolume: (value: number) => void
-  onTestSound: (value: boolean) => void
-  onPreviewSound: (trigger: Trigger) => void
 }) {
   return (
     <>
@@ -77,6 +55,37 @@ export function HejaPreview({
           {note.text}
         </p>
       ))}
+    </>
+  )
+}
+
+export function HejaGestures({
+  triggers,
+  enabled,
+  levels,
+  sensitivity,
+  volume,
+  testSound,
+  onToggle,
+  onSensitivity,
+  onVolume,
+  onTestSound,
+  onPreviewSound,
+}: {
+  triggers: Trigger[]
+  enabled: Record<string, boolean>
+  levels: Record<string, number>
+  sensitivity: number
+  volume: number
+  testSound: boolean
+  onToggle: (id: string, value: boolean) => void
+  onSensitivity: (value: number) => void
+  onVolume: (value: number) => void
+  onTestSound: (value: boolean) => void
+  onPreviewSound: (trigger: Trigger) => void
+}) {
+  return (
+    <>
       <ul className="grid gap-2">
         {triggers.map((trigger) => {
           const level = levels[trigger.id] ?? 0

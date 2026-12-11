@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { screenshotRemoteActions } from '../../remote/catalog'
-import { subscribeCommands } from '../../remote/bus'
+import { publishCommand, subscribeCommands } from '../../remote/bus'
 import { RemoteEffects } from '../../remote/effects'
-import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { useRemoteHost } from '../../remote/useRemote'
 import { useMultiScreen } from '../multiScreen'
-import { PrankChrome, ScreenSetup, SetupFrame, usePrankSession } from '../session'
+import {
+  PrankChrome,
+  ScreenSetup,
+  SetupFrame,
+  usePrankSession,
+} from '../session'
 import {
   beginTrigger,
   DEFAULT_TRIGGER,
@@ -29,7 +33,20 @@ const EFFECTS: { id: EffectChoice; name: string }[] = [
   { id: 'random', name: 'Slumpa' },
 ]
 
-function kindFor(choice: EffectChoice, mode: RandomMode, index: number): EffectKind {
+function armWatch(choice: TriggerChoice): TriggerWatch {
+  if (choice.mode === 'return') return { mode: 'activity' }
+  return beginTrigger(choice)
+}
+
+function sharedTrigger(choice: TriggerChoice) {
+  return choice.mode === 'return' ? 'activity' : choice.mode
+}
+
+function kindFor(
+  choice: EffectChoice,
+  mode: RandomMode,
+  index: number,
+): EffectKind {
   if (choice !== 'random') return choice
   if (mode === 'escalate') {
     const order: EffectKind[] = ['melt', 'crack', 'explode']
@@ -48,6 +65,7 @@ export function ScreenshotPrank() {
     actions: screenshotRemoteActions,
     onExit: session.exit,
   })
+  const [formKey, setFormKey] = useState(0)
   const [file, setFile] = useState<File | null>(null)
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [choice, setChoice] = useState<EffectChoice>('melt')
@@ -102,17 +120,42 @@ export function ScreenshotPrank() {
       <RemoteEffects live={session.phase === 'live'} />
       {session.phase === 'setup' ? (
         <SetupFrame
-          kicker="Skärmdump"
-          title="Låt skrivbordet gå sönder"
-          lede="Klistra in skrivbordet. Välj när effekten ska börja. Fullskärm slås på direkt, och sidan väntar där."
+          title="Skärmdump"
           canStart={Boolean(image)}
           disabledReason="Lägg in en skärmdump först."
+          onReset={() => {
+            setFile(null)
+            setImage(null)
+            setChoice('melt')
+            setRandomMode('each')
+            setTrigger(DEFAULT_TRIGGER)
+            remote.setEnabled(false)
+            setFormKey((value) => value + 1)
+          }}
+          aside={
+            <>
+              {image ? (
+                <img
+                  src={image.src}
+                  alt="Förhandsvisning"
+                  className="max-h-56 w-full rounded-2xl object-contain"
+                />
+              ) : null}
+              <RemoteOffer
+                enabled={remote.enabled}
+                onEnabled={remote.setEnabled}
+                code={remote.code}
+                qr={remote.qr}
+                status={remote.status}
+              />
+            </>
+          }
           onStart={() => {
-            setWatch(beginTrigger(trigger))
+            setWatch(armWatch(trigger))
             session.start()
             void screens.launch('/skarmdump', {
               effect: choice,
-              trigger: trigger.mode,
+              trigger: sharedTrigger(trigger),
               minutes: String(trigger.idleMinutes),
             })
           }}
@@ -133,6 +176,7 @@ export function ScreenshotPrank() {
           >
             <p>Ctrl+V eller släpp en bild.</p>
             <input
+              key={formKey}
               type="file"
               accept="image/*"
               className="mt-3"
@@ -142,9 +186,6 @@ export function ScreenshotPrank() {
               }}
             />
           </div>
-          {image ? (
-            <img src={image.src} alt="Förhandsvisning" className="max-h-40 rounded-xl" />
-          ) : null}
           <div className="flex flex-wrap gap-2">
             {EFFECTS.map((effect) => (
               <button
@@ -167,21 +208,20 @@ export function ScreenshotPrank() {
               </button>
             </div>
           ) : null}
-          <TriggerFields value={trigger} onChange={setTrigger} />
+          <TriggerFields
+            value={trigger}
+            onChange={setTrigger}
+            returnTimer={false}
+          />
           <ScreenSetup
             screens={screens}
             path="/skarmdump"
-            extra={{ effect: choice, trigger: trigger.mode, minutes: String(trigger.idleMinutes) }}
+            extra={{
+              effect: choice,
+              trigger: sharedTrigger(trigger),
+              minutes: String(trigger.idleMinutes),
+            }}
           />
-          <RemoteOffer
-            enabled={remote.enabled}
-            onEnabled={remote.setEnabled}
-            code={remote.code}
-            url={remote.url}
-            qr={remote.qr}
-            status={remote.status}
-          />
-          <RemoteExtras />
         </SetupFrame>
       ) : (
         <ScreenshotStage
@@ -192,7 +232,14 @@ export function ScreenshotPrank() {
           watch={watch}
         />
       )}
-      <PrankChrome fullscreen={session.fullscreen} onExit={session.exit} onRefull={session.enterFullscreen} />
+      {session.phase === 'live' ? (
+        <PrankChrome
+          fullscreen={session.fullscreen}
+          onExit={session.exit}
+          onRefull={session.enterFullscreen}
+          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
+        />
+      ) : null}
     </>
   )
 }
@@ -242,7 +289,10 @@ function ScreenshotStage(props: {
     view.style.height = `${src.naturalHeight / dpr}px`
     drawStill(view, buffer)
     if (!props.secondary) {
-      props.screens.post({ type: 'image', url: buffer.toDataURL('image/jpeg', 0.7) })
+      props.screens.post({
+        type: 'image',
+        url: buffer.toDataURL('image/jpeg', 0.7),
+      })
     }
   }, [src, props.secondary, props.screens])
 
@@ -271,7 +321,12 @@ function ScreenshotStage(props: {
   useEffect(() => {
     return props.screens.subscribe((packet) => {
       if (packet.type !== 'effect') return
-      if (packet.kind !== 'melt' && packet.kind !== 'crack' && packet.kind !== 'explode') return
+      if (
+        packet.kind !== 'melt' &&
+        packet.kind !== 'crack' &&
+        packet.kind !== 'explode'
+      )
+        return
       run(packet.kind, Number(packet.x) || 0, Number(packet.y) || 0)
     })
   }, [props.screens])
@@ -282,7 +337,11 @@ function ScreenshotStage(props: {
       if (!canvas) return
       const x = canvas.width / 2
       const y = canvas.height / 2
-      if (command.id === 'melt' || command.id === 'crack' || command.id === 'explode') {
+      if (
+        command.id === 'melt' ||
+        command.id === 'crack' ||
+        command.id === 'explode'
+      ) {
         trigger(command.id, x, y)
       } else if (command.id === 'reset') {
         locked.current = false

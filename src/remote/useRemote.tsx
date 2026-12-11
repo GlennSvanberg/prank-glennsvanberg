@@ -28,8 +28,10 @@ export function useRemoteHost(options: {
   name: string
   actions: RemoteAction[]
   onExit: () => void
+  /** Remote-controlled pranks start with the phone link on. Regular pranks stay off. */
+  defaultEnabled?: boolean
 }) {
-  const [enabled, setEnabled] = useState(true)
+  const [enabled, setEnabled] = useState(options.defaultEnabled ?? false)
   const [code, setCode] = useState('')
   const [status, setStatus] = useState<LinkStatus>('disconnected')
   const [qr, setQr] = useState('')
@@ -38,7 +40,10 @@ export function useRemoteHost(options: {
   const exitRef = useRef(options.onExit)
   exitRef.current = options.onExit
 
-  const url = code && typeof window !== 'undefined' ? `${window.location.origin}/remote/${code}` : ''
+  const url =
+    code && typeof window !== 'undefined'
+      ? `${window.location.origin}/remote/${code}`
+      : ''
 
   useEffect(() => {
     setCode(makeCode())
@@ -93,8 +98,19 @@ export function useRemoteHost(options: {
       actions: options.actions,
     }
     transport?.send(hello)
-    transport?.send({ type: 'presence', mode: presence.mode, pip: presence.pip })
-  }, [transport, presence, options.prank, options.name, options.actions, status])
+    transport?.send({
+      type: 'presence',
+      mode: presence.mode,
+      pip: presence.pip,
+    })
+  }, [
+    transport,
+    presence,
+    options.prank,
+    options.name,
+    options.actions,
+    status,
+  ])
 
   return { enabled, setEnabled, code, url, qr, status }
 }

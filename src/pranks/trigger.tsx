@@ -27,11 +27,16 @@ type IdleDetectorCtor = {
 export type TriggerWatch =
   | { mode: 'now' }
   | { mode: 'remote' }
+  | { mode: 'activity' }
   | {
       mode: 'unlock' | 'return'
       detector: Promise<IdleDetectorInstance | null>
       minutes: number
     }
+
+const ARM_GRACE_MS = 1800
+const RETURN_MOVE_PX = 8
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta'])
 
 type Channel = {
   post: (packet: { type: string }) => void
@@ -39,7 +44,8 @@ type Channel = {
 }
 
 function idleCtor(): IdleDetectorCtor | null {
-  const ctor = (window as unknown as { IdleDetector?: IdleDetectorCtor }).IdleDetector
+  const ctor = (window as unknown as { IdleDetector?: IdleDetectorCtor })
+    .IdleDetector
   return ctor ?? null
 }
 
@@ -52,7 +58,8 @@ export function beginTrigger(choice: TriggerChoice): TriggerWatch {
   if (choice.mode === 'remote') return { mode: 'remote' }
   const minutes = Math.min(10, Math.max(1, choice.idleMinutes))
   const Ctor = idleCtor()
-  if (!Ctor) return { mode: choice.mode, detector: Promise.resolve(null), minutes }
+  if (!Ctor)
+    return { mode: choice.mode, detector: Promise.resolve(null), minutes }
   const detector = Ctor.requestPermission()
     .then(async (state) => {
       if (state !== 'granted') return null
@@ -67,8 +74,67 @@ export function beginTrigger(choice: TriggerChoice): TriggerWatch {
 
 /** Secondary windows wait for the primary's broadcast, except Direkt. */
 export function secondaryWatch(trigger: string | null): TriggerWatch {
-  if (trigger === 'unlock' || trigger === 'return' || trigger === 'remote') return { mode: 'remote' }
+  if (trigger === 'activity') return { mode: 'activity' }
+  if (trigger === 'unlock' || trigger === 'return' || trigger === 'remote')
+    return { mode: 'remote' }
   return { mode: 'now' }
+}
+
+function isExitChord(event: KeyboardEvent) {
+  return event.ctrlKey && event.shiftKey && event.key === 'Backspace'
+}
+
+function watchActivity(release: () => void) {
+  const started = performance.now()
+  let anchor: { x: number; y: number } | null = null
+  let tripped = false
+
+  const detach = () => {
+    window.removeEventListener('pointermove', onPointer)
+    window.removeEventListener('mousemove', onPointer)
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('touchstart', onTouch)
+  }
+
+  const finish = () => {
+    if (tripped || performance.now() - started < ARM_GRACE_MS) return
+    tripped = true
+    detach()
+    release()
+  }
+
+  const onPointer = (event: Event) => {
+    if (!(event instanceof MouseEvent)) return
+    if (event instanceof PointerEvent && event.pointerType === 'touch') return
+    const point = { x: event.clientX, y: event.clientY }
+    if (performance.now() - started < ARM_GRACE_MS) {
+      anchor = point
+      return
+    }
+    if (!anchor) {
+      const jump = Math.hypot(event.movementX, event.movementY)
+      anchor = point
+      if (jump >= RETURN_MOVE_PX) finish()
+      return
+    }
+    if (Math.hypot(point.x - anchor.x, point.y - anchor.y) < RETURN_MOVE_PX)
+      return
+    finish()
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.repeat || MODIFIER_KEYS.has(event.key) || isExitChord(event))
+      return
+    finish()
+  }
+
+  const onTouch = () => finish()
+
+  window.addEventListener('pointermove', onPointer)
+  window.addEventListener('mousemove', onPointer)
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('touchstart', onTouch)
+  return detach
 }
 
 function startFallback(minutes: number, release: () => void) {
@@ -82,7 +148,8 @@ function startFallback(minutes: number, release: () => void) {
     quietSince = performance.now()
   }
   const timer = window.setInterval(() => {
-    if (!armed && performance.now() - quietSince >= minutes * 60_000) armed = true
+    if (!armed && performance.now() - quietSince >= minutes * 60_000)
+      armed = true
   }, 1000)
   window.addEventListener('pointermove', mark)
   window.addEventListener('keydown', mark)
@@ -95,11 +162,18 @@ function startFallback(minutes: number, release: () => void) {
 
 function watchRelease(watch: TriggerWatch, release: () => void) {
   if (watch.mode === 'now') return () => undefined
-  let stop = () => undefined
+  let stop: () => void = () => undefined
   const unlisten = subscribeCommands((command) => {
     if (command.id === 'fire' || command.id === 'scare') release()
   })
   if (watch.mode === 'remote') return () => unlisten()
+  if (watch.mode === 'activity') {
+    const stopActivity = watchActivity(release)
+    return () => {
+      stopActivity()
+      unlisten()
+    }
+  }
   let cancelled = false
   void watch.detector.then((detector) => {
     if (cancelled) return
@@ -173,38 +247,18 @@ export function useHolding(watch: TriggerWatch, screens: Channel) {
 export function TriggerFields({
   value,
   onChange,
+  returnTimer = true,
 }: {
   value: TriggerChoice
   onChange: (next: TriggerChoice) => void
+  returnTimer?: boolean
 }) {
-  const [permission, setPermission] = useState<'prompt' | 'granted' | 'denied' | 'missing'>('prompt')
-
-  useEffect(() => {
-    if (!idleCtor()) {
-      setPermission('missing')
-      return
-    }
-    navigator.permissions
-      .query({ name: 'idle-detection' as PermissionName })
-      .then((status) => {
-        if (status.state === 'granted') setPermission('granted')
-        else if (status.state === 'denied') setPermission('denied')
-        else setPermission('prompt')
-      })
-      .catch(() => setPermission('prompt'))
-  }, [])
-
   const options: { id: TriggerMode; label: string }[] = [
     { id: 'now', label: 'Direkt' },
     { id: 'unlock', label: 'När han låser upp datorn' },
     { id: 'return', label: 'När han kommer tillbaka' },
-    { id: 'remote', label: 'Från fjärrkontrollen' },
+    { id: 'remote', label: 'Fjärrutlösare' },
   ]
-
-  let status = 'IdleDetector finns. Start frågar om lov.'
-  if (permission === 'missing') status = 'IdleDetector saknas. Reserven används.'
-  if (permission === 'granted') status = 'IdleDetector är tillåten.'
-  if (permission === 'denied') status = 'Behörigheten är nekad. Reserven används.'
 
   return (
     <fieldset className="grid gap-3 text-sm">
@@ -221,27 +275,21 @@ export function TriggerFields({
           </button>
         ))}
       </div>
-      <p data-testid="idle-status">{status}</p>
-      {value.mode === 'unlock' ? (
-        <p>Starta, tryck Win+L, gå. Sidan ligger i fullskärm och väntar. Två sekunder efter upplåsningen börjar effekten.</p>
-      ) : null}
-      {value.mode === 'return' ? (
+      {value.mode === 'return' && returnTimer ? (
         <label className="grid gap-2">
-          Tröskel, minuter
+          Minuter
           <input
             type="range"
             min={1}
             max={10}
             value={value.idleMinutes}
-            onChange={(event) => onChange({ ...value, idleMinutes: Number(event.target.value) })}
+            onChange={(event) =>
+              onChange({ ...value, idleMinutes: Number(event.target.value) })
+            }
           />
-          <span>{value.idleMinutes} min</span>
+          <span>{value.idleMinutes}</span>
         </label>
       ) : null}
-      {value.mode === 'return' && permission !== 'granted' && permission !== 'prompt' ? (
-        <p>Reserv: ingen mus eller tangent på sidan i {value.idleMinutes} minuter, sedan första rörelsen.</p>
-      ) : null}
-      {value.mode === 'remote' ? <p>Inget händer förrän du trycker på telefonen.</p> : null}
     </fieldset>
   )
 }

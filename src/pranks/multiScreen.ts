@@ -78,7 +78,9 @@ export function useMultiScreen(channelName: string) {
       popup.close()
     }
     popups.current = []
-    if (new URLSearchParams(window.location.search).get('display') === 'secondary') {
+    if (
+      new URLSearchParams(window.location.search).get('display') === 'secondary'
+    ) {
       window.close()
     }
   }, [])
@@ -90,7 +92,9 @@ export function useMultiScreen(channelName: string) {
     setRole(secondary ? 'secondary' : 'primary')
     setScreenIndex(Number(search.get('screen') || (secondary ? '1' : '0')))
     setSupported(typeof detailsApi() === 'function')
-    const screenWithExtended = window.screen as Screen & { isExtended?: boolean }
+    const screenWithExtended = window.screen as Screen & {
+      isExtended?: boolean
+    }
     setExtended(screenWithExtended.isExtended === true)
   }, [])
 
@@ -151,7 +155,9 @@ export function useMultiScreen(channelName: string) {
         } catch {
           /* plain fullscreen from the click still stands */
         }
-        const others = details.screens.filter((screen) => !isSameScreen(screen, current))
+        const others = details.screens.filter(
+          (screen) => !isSameScreen(screen, current),
+        )
         others.forEach((screen, index) => {
           const features = [
             'popup',
@@ -161,11 +167,19 @@ export function useMultiScreen(channelName: string) {
             `width=${screen.availWidth}`,
             `height=${screen.availHeight}`,
           ].join(',')
-          const popup = window.open(secondaryUrl(path, index + 1, extra), '_blank', features)
+          const popup = window.open(
+            secondaryUrl(path, index + 1, extra),
+            '_blank',
+            features,
+          )
           if (popup) popups.current.push(popup)
         })
         post({ type: 'screens', count: details.screens.length })
-        return { opened: others.length, supported: true as const, count: details.screens.length }
+        return {
+          opened: others.length,
+          supported: true as const,
+          count: details.screens.length,
+        }
       } catch {
         return { opened: 0, supported: true as const, denied: true }
       }
@@ -226,8 +240,6 @@ export function screenSummary(input: {
       : `${input.detected} skärmar upptäckta`
   }
   if (!input.supported) return '1 skärm upptäckt'
-  if (input.extended) {
-    return 'Flera skärmar hittades. Starta frågar om lov att fylla dem.'
-  }
+  if (input.extended) return 'Flera skärmar'
   return '1 skärm upptäckt'
 }

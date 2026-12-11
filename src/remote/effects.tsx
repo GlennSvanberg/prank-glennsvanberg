@@ -3,22 +3,40 @@ import { useEffect, useRef, useState } from 'react'
 import { subscribeCommands } from './bus'
 import { nudgePip, resizePip, setPipSkin } from './pip'
 import { getPresence, setPresence } from './presence'
-import { keepAudioAlive, playBuzz, playKeyClick, playSound, speakSwedish } from './sounds'
+import {
+  keepAudioAlive,
+  playBuzz,
+  playKeyClick,
+  playSound,
+  speakSwedish,
+} from './sounds'
 import type { CommandMessage } from './types'
 
 export function RemoteEffects({ live }: { live: boolean }) {
-  const [cursor, setCursor] = useState<{ x: number; y: number; click: number } | null>(null)
+  const [cursor, setCursor] = useState<{
+    x: number
+    y: number
+    click: number
+  } | null>(null)
   const [note, setNote] = useState('')
   const [toast, setToast] = useState('')
   const [pixel, setPixel] = useState(0)
-  const [battery, setBattery] = useState<'off' | 'toast' | 'count' | 'black'>('off')
+  const [battery, setBattery] = useState<'off' | 'toast' | 'count' | 'black'>(
+    'off',
+  )
   const [seconds, setSeconds] = useState(60)
   const [call, setCall] = useState<string | null>(null)
   const [answered, setAnswered] = useState(false)
   const [flyOn, setFlyOn] = useState(false)
   const fly = useRef({ x: 30, y: 40, vx: 0, vy: 0 })
   const flyEl = useRef<HTMLDivElement | null>(null)
-  const visual = useRef({ tilt: 0, upside: 0, dim: 0, invert: false, shake: false })
+  const visual = useRef({
+    tilt: 0,
+    upside: 0,
+    dim: 0,
+    invert: false,
+    shake: false,
+  })
   const typed = useRef('')
   const typeTimer = useRef(0)
 
@@ -63,6 +81,31 @@ export function RemoteEffects({ live }: { live: boolean }) {
   }, [])
 
   function handle(command: CommandMessage, apply: () => void) {
+    if (command.id === 'reset') {
+      setCursor(null)
+      typed.current = ''
+      setNote('')
+      window.clearInterval(typeTimer.current)
+      typeTimer.current = 0
+      setToast('')
+      setPixel(0)
+      setBattery('off')
+      setSeconds(60)
+      setCall(null)
+      setAnswered(false)
+      setFlyOn(false)
+      fly.current = { x: 30, y: 40, vx: 0, vy: 0 }
+      visual.current = {
+        tilt: 0,
+        upside: 0,
+        dim: 0,
+        invert: false,
+        shake: false,
+      }
+      apply()
+      setPipSkin('idle')
+      return
+    }
     if (command.id.startsWith('sound:')) {
       playSound(command.id.slice(6))
       return
@@ -72,8 +115,13 @@ export function RemoteEffects({ live }: { live: boolean }) {
       return
     }
     if (command.id === 'notify') {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification(command.title || 'Microsoft Teams', { body: command.text || 'Har du en minut?' })
+      if (
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        new Notification(command.title || 'Microsoft Teams', {
+          body: command.text || 'Har du en minut?',
+        })
       }
       return
     }
@@ -232,10 +280,17 @@ export function RemoteEffects({ live }: { live: boolean }) {
           style={{ left: `${cursor.x * 100}%`, top: `${cursor.y * 100}%` }}
         >
           <svg width="18" height="24" viewBox="0 0 18 24" aria-hidden="true">
-            <path d="M1 1 L1 18 L5.5 14.2 L8.2 21 L11 19.8 L8.2 13 L14 13 Z" fill="white" stroke="black" />
+            <path
+              d="M1 1 L1 18 L5.5 14.2 L8.2 21 L11 19.8 L8.2 13 L14 13 Z"
+              fill="white"
+              stroke="black"
+            />
           </svg>
           {cursor.click ? (
-            <span key={cursor.click} className="absolute top-0 left-0 h-6 w-6 animate-ping rounded-full border-2 border-white" />
+            <span
+              key={cursor.click}
+              className="absolute top-0 left-0 h-6 w-6 animate-ping rounded-full border-2 border-white"
+            />
           ) : null}
         </div>
       ) : null}
@@ -254,7 +309,11 @@ export function RemoteEffects({ live }: { live: boolean }) {
       ) : null}
 
       {flyOn ? (
-        <div ref={flyEl} className="pointer-events-none fixed z-[65] text-4xl" style={{ left: '30%', top: '40%' }}>
+        <div
+          ref={flyEl}
+          className="pointer-events-none fixed z-[65] text-4xl"
+          style={{ left: '30%', top: '40%' }}
+        >
           <span className="inline-block animate-bounce">🪰</span>
         </div>
       ) : null}
@@ -285,17 +344,23 @@ export function RemoteEffects({ live }: { live: boolean }) {
 
       {battery === 'count' ? (
         <div className="fixed inset-0 z-[82] grid place-items-center bg-black/70 text-white">
-          <p className="text-3xl font-semibold">Datorn stängs av om {seconds} sekunder</p>
+          <p className="text-3xl font-semibold">
+            Datorn stängs av om {seconds} sekunder
+          </p>
         </div>
       ) : null}
 
-      {battery === 'black' ? <div className="fixed inset-0 z-[83] bg-black" /> : null}
+      {battery === 'black' ? (
+        <div className="fixed inset-0 z-[83] bg-black" />
+      ) : null}
 
       {call ? (
         <div className="fixed top-8 right-8 z-[84] w-80 rounded-2xl bg-[#1f1f1f] p-4 text-white shadow-2xl">
           <p className="text-xs text-white/60">Microsoft Teams</p>
           <p className="mt-2 text-xl font-semibold">{call}</p>
-          <p className="text-sm text-white/70">{answered ? 'Ansluten' : 'Ringer…'}</p>
+          <p className="text-sm text-white/70">
+            {answered ? 'Ansluten' : 'Ringer…'}
+          </p>
           {answered ? (
             <iframe
               title="Samtal"
@@ -315,7 +380,11 @@ export function RemoteEffects({ live }: { live: boolean }) {
               >
                 Svara
               </button>
-              <button type="button" className="flex-1 rounded-full bg-[#c4314b] py-2" onClick={() => setCall(null)}>
+              <button
+                type="button"
+                className="flex-1 rounded-full bg-[#c4314b] py-2"
+                onClick={() => setCall(null)}
+              >
                 Avvisa
               </button>
             </div>
@@ -325,4 +394,3 @@ export function RemoteEffects({ live }: { live: boolean }) {
     </>
   )
 }
-

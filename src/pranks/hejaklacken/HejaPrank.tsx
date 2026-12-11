@@ -3,13 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { subscribeCommands } from '../../remote/bus'
 import { hejaRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
-import { RemoteExtras } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { speakSwedish } from '../../remote/sounds'
 import { useRemoteHost } from '../../remote/useRemote'
 import { getAudioContext, unlockAudio } from '../audio'
-import { SetupFrame, usePrankSession } from '../session'
-import { HejaPreview } from './preview'
+import { PrankChrome, SetupFrame, usePrankSession } from '../session'
+import { HejaCamera, HejaGestures } from './preview'
 import { triggers } from './triggers'
 import type { Sample, Trigger } from './triggers'
 
@@ -33,13 +32,13 @@ type FrameMessage = {
   pose?: boolean
 }
 
+const defaultEnabled = () =>
+  Object.fromEntries(triggers.map((trigger) => [trigger.id, trigger.defaultOn]))
+
 export function HejaPrank() {
   const session = usePrankSession()
-  const [enabled, setEnabled] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(
-      triggers.map((trigger) => [trigger.id, trigger.defaultOn]),
-    ),
-  )
+  const [enabled, setEnabled] =
+    useState<Record<string, boolean>>(defaultEnabled)
   const [sensitivity, setSensitivity] = useState(1)
   const [volume, setVolume] = useState(0.8)
   const [testSound, setTestSound] = useState(true)
@@ -265,21 +264,55 @@ export function HejaPrank() {
     }
   }
 
+  function resetSetup() {
+    setEnabled(defaultEnabled())
+    setSensitivity(1)
+    setVolume(0.8)
+    setTestSound(true)
+    setDetectError('')
+    setCamera((current) =>
+      current.state === 'error' ? { state: 'idle' } : current,
+    )
+    remote.setEnabled(false)
+  }
+
   const notes = statusNotes(model, camera, detectError)
 
   return (
     <>
       <RemoteEffects live={live} />
       <div
-        className={live ? 'fixed top-0 -left-[2400px] w-[48rem]' : undefined}
+        className={live ? 'fixed top-0 -left-[2400px] w-[72rem]' : undefined}
         inert={live}
       >
         <SetupFrame
-          kicker="Rummet"
           title="Hejaklacken"
-          lede="Kameran tittar medan kollegan jobbar i andra fönster. Minimera fliken efter start. Ingenting spelas in."
           canStart={model.state !== 'error'}
           disabledReason={model.state === 'error' ? model.message : undefined}
+          onReset={resetSetup}
+          aside={
+            <>
+              <HejaCamera
+                videoRef={videoRef}
+                cameraLive={camera.state === 'live'}
+                opening={camera.state === 'opening'}
+                pose={poseOn}
+                face={faceOn}
+                notes={notes}
+                onOpenCamera={() => {
+                  void unlockAudio()
+                  void openCamera().catch(() => undefined)
+                }}
+              />
+              <RemoteOffer
+                enabled={remote.enabled}
+                onEnabled={remote.setEnabled}
+                code={remote.code}
+                qr={remote.qr}
+                status={remote.status}
+              />
+            </>
+          }
           onStart={() => {
             void unlockAudio()
             void openCamera()
@@ -287,23 +320,13 @@ export function HejaPrank() {
               .catch(() => undefined)
           }}
         >
-          <HejaPreview
-            videoRef={videoRef}
-            cameraLive={camera.state === 'live'}
-            opening={camera.state === 'opening'}
-            pose={poseOn}
-            face={faceOn}
-            notes={notes}
+          <HejaGestures
             triggers={triggers}
             enabled={enabled}
             levels={levels}
             sensitivity={sensitivity}
             volume={volume}
             testSound={testSound}
-            onOpenCamera={() => {
-              void unlockAudio()
-              void openCamera().catch(() => undefined)
-            }}
             onToggle={(id, value) =>
               setEnabled((current) => ({ ...current, [id]: value }))
             }
@@ -315,23 +338,19 @@ export function HejaPrank() {
               playTrigger(trigger.sounds, trigger.speech, volumeRef.current)
             }}
           />
-          <RemoteOffer
-            enabled={remote.enabled}
-            onEnabled={remote.setEnabled}
-            code={remote.code}
-            url={remote.url}
-            qr={remote.qr}
-            status={remote.status}
-          />
-          <RemoteExtras />
         </SetupFrame>
       </div>
+      {live ? <main className="min-h-screen bg-black" /> : null}
       {live ? (
-        <main className="grid min-h-screen place-items-center bg-black text-white">
-          <p className="max-w-md px-6 text-center text-sm text-white/70">
-            Minimera det här fönstret eller lägg fliken i eget fönster bakom.
-          </p>
-        </main>
+        <PrankChrome
+          fullscreen={false}
+          showRefull={false}
+          onExit={() => {
+            streamRef.current?.getTracks().forEach((track) => track.stop())
+            session.exit()
+          }}
+          onRefull={session.enterFullscreen}
+        />
       ) : null}
     </>
   )
