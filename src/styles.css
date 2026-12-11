@@ -8,33 +8,34 @@
     'Bricolage Grotesque', 'Avenir Next', 'Helvetica Neue', sans-serif;
   --font-mono:
     'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --color-ink: #161513;
-  --color-ink-2: #fffdf8;
-  --color-line: #d8d0c1;
-  --color-paper: #f4f0e6;
-  --color-card: #fffdf8;
-  --color-muted: #615b52;
-  --color-signal: #e53e1a;
-  --color-amber: #e53e1a;
-  --color-coral: #b42318;
-  --color-cobalt: #1f4b99;
-  --color-ochre: #c4841d;
-  --color-forest: #1f6b45;
+  --color-ink: #f2ede3;
+  --color-ink-2: #262420;
+  --color-line: #47423b;
+  --color-paper: #191816;
+  --color-card: #23211e;
+  --color-muted: #9e9689;
+  --color-signal: #f04a23;
+  --color-amber: #f04a23;
+  --color-coral: #ff7a62;
+  --color-cobalt: #6b9fd4;
+  --color-ochre: #d9a23a;
+  --color-forest: #47a872;
 }
 
 :root {
-  --texture-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.78'/%3E%3C/svg%3E");
-  --texture-fiber: url("data:image/svg+xml,%3Csvg width='12' height='12' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1.5' cy='1.5' r='0.55' fill='%23161513' fill-opacity='0.12'/%3E%3C/svg%3E");
-  --texture-riso: url("data:image/svg+xml,%3Csvg width='8' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1.25' cy='1.25' r='0.85' fill='%23161513' fill-opacity='0.14'/%3E%3C/svg%3E");
-  --paper-stock: #f8f4eb;
-  --paper-pressed: #ebe4d6;
+  --hard-shadow: #090807;
+  --texture-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.85'/%3E%3C/svg%3E");
+  --texture-fiber: url("data:image/svg+xml,%3Csvg width='12' height='12' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1.5' cy='1.5' r='0.55' fill='%23f2ede3' fill-opacity='0.055'/%3E%3C/svg%3E");
+  --texture-riso: url("data:image/svg+xml,%3Csvg width='8' height='8' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1.25' cy='1.25' r='0.85' fill='%23f2ede3' fill-opacity='0.07'/%3E%3C/svg%3E");
+  --paper-stock: #23211e;
+  --paper-pressed: #12110f;
   --card-shine: linear-gradient(
     180deg,
-    rgb(255 255 255 / 78%) 0%,
-    rgb(255 255 255 / 18%) 14%,
-    rgb(255 255 255 / 0%) 32%
+    rgb(255 248 236 / 9%) 0%,
+    rgb(255 248 236 / 3%) 14%,
+    rgb(255 248 236 / 0%) 32%
   );
-  --card-edge: inset 0 1px 0 rgb(255 253 248 / 92%);
+  --card-edge: inset 0 1px 0 rgb(255 248 236 / 8%);
 }
 
 * {
@@ -54,7 +55,7 @@ body {
   background-size: 200px 200px, 11px 11px;
   color: var(--color-ink);
   font-family: var(--font-sans);
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body:not(.prank-live)::after {
@@ -65,8 +66,8 @@ body:not(.prank-live)::after {
   background-image: var(--texture-grain);
   background-size: 185px 185px;
   content: '';
-  mix-blend-mode: multiply;
-  opacity: 0.24;
+  mix-blend-mode: soft-light;
+  opacity: 0.34;
 }
 
 body.prank-live {
@@ -182,10 +183,10 @@ textarea {
   position: relative;
   height: 1.5px;
   margin-top: 1.15rem;
-  background: var(--color-ink);
+  background: var(--color-line);
   box-shadow:
-    0 1px 0 rgb(255 253 248 / 65%),
-    0 1px 0 rgb(22 21 19 / 18%) inset;
+    0 1px 0 rgb(255 248 236 / 7%),
+    0 1px 0 rgb(9 8 7 / 45%) inset;
 }
 
 .mast-rule::after {
@@ -217,10 +218,10 @@ textarea {
   position: relative;
   height: 1.5px;
   flex: 1;
-  background: var(--color-ink);
+  background: var(--color-line);
   box-shadow:
-    0 1px 0 rgb(255 253 248 / 55%),
-    1px 2px 0 rgb(229 62 26 / 16%);
+    0 1px 0 rgb(255 248 236 / 6%),
+    1px 2px 0 rgb(240 74 35 / 22%);
   content: '';
 }
 
@@ -245,7 +246,7 @@ textarea {
   grid-template-rows: auto 1fr;
   min-height: 9.2rem;
   padding: 0.85rem 0.95rem 1rem;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 4px;
   background-color: var(--paper-stock);
   background-image: var(--card-shine), var(--texture-grain), var(--texture-riso);
@@ -255,7 +256,7 @@ textarea {
     7px 7px;
   color: inherit;
   text-decoration: none;
-  box-shadow: var(--card-edge), 3px 3px 0 var(--color-ink);
+  box-shadow: var(--card-edge), 3px 3px 0 var(--hard-shadow);
   transition:
     transform 90ms ease,
     box-shadow 90ms ease;
@@ -271,8 +272,8 @@ textarea {
   pointer-events: none;
   background: repeating-linear-gradient(
     -14deg,
-    rgb(22 21 19 / 0%) 0 3px,
-    rgb(22 21 19 / 7%) 3px 4px
+    rgb(242 237 227 / 0%) 0 3px,
+    rgb(242 237 227 / 8%) 3px 4px
   );
   content: '';
   opacity: 0;
@@ -288,7 +289,7 @@ textarea {
 .prank-card:hover,
 .prank-card:active {
   transform: translate(2px, 2px);
-  box-shadow: var(--card-edge), 1px 1px 0 var(--color-ink);
+  box-shadow: var(--card-edge), 1px 1px 0 var(--hard-shadow);
 }
 
 .prank-card:focus-visible,
@@ -405,7 +406,7 @@ textarea {
   align-content: start;
   gap: 0.75rem;
   padding: 0.95rem;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 4px;
   background-color: var(--paper-stock);
   background-image: var(--card-shine), var(--texture-grain), var(--texture-riso);
@@ -413,7 +414,7 @@ textarea {
     100% 100%,
     168px 168px,
     7px 7px;
-  box-shadow: var(--card-edge), 4px 4px 0 var(--color-ink);
+  box-shadow: var(--card-edge), 4px 4px 0 var(--hard-shadow);
 }
 
 .dock::before {
@@ -425,8 +426,8 @@ textarea {
   pointer-events: none;
   background: repeating-linear-gradient(
     90deg,
-    rgb(22 21 19 / 0%) 0 5px,
-    rgb(22 21 19 / 8%) 5px 6px
+    rgb(242 237 227 / 0%) 0 5px,
+    rgb(242 237 227 / 7%) 5px 6px
   );
   content: '';
   opacity: 0.55;
@@ -436,7 +437,7 @@ textarea {
 .key,
 .key-inline,
 .seg {
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 4px;
   cursor: pointer;
   transition:
@@ -467,7 +468,7 @@ textarea {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 28%),
     inset 0 -2px 0 rgb(0 0 0 / 14%),
-    3px 3px 0 var(--color-ink);
+    3px 3px 0 var(--hard-shadow);
 }
 
 .key {
@@ -486,7 +487,7 @@ textarea {
   line-height: 1.15;
   box-shadow:
     var(--card-edge),
-    3px 3px 0 var(--color-ink);
+    3px 3px 0 var(--hard-shadow);
 }
 
 .key-inline {
@@ -497,7 +498,7 @@ textarea {
   color: var(--color-ink);
   font-size: 0.78rem;
   font-weight: 600;
-  box-shadow: 2px 2px 0 var(--color-ink);
+  box-shadow: 2px 2px 0 var(--hard-shadow);
 }
 
 .key-quiet {
@@ -523,7 +524,7 @@ textarea {
   font-weight: 600;
   box-shadow:
     var(--card-edge),
-    2px 2px 0 var(--color-ink);
+    2px 2px 0 var(--hard-shadow);
 }
 
 .seg.is-on {
@@ -535,7 +536,7 @@ textarea {
   color: #fffdf8;
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 22%),
-    2px 2px 0 var(--color-ink);
+    2px 2px 0 var(--hard-shadow);
 }
 
 .segs {
@@ -549,7 +550,7 @@ textarea {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 28%),
     inset 0 -2px 0 rgb(0 0 0 / 14%),
-    1px 1px 0 var(--color-ink);
+    1px 1px 0 var(--hard-shadow);
 }
 
 .btn-go:active:not(:disabled) {
@@ -557,7 +558,7 @@ textarea {
   box-shadow:
     inset 0 2px 6px rgb(0 0 0 / 22%),
     inset 0 1px 0 rgb(255 255 255 / 10%),
-    0 0 0 var(--color-ink);
+    0 0 0 var(--hard-shadow);
 }
 
 .key:hover:not(:disabled),
@@ -569,7 +570,7 @@ textarea {
   transform: translate(2px, 2px);
   box-shadow:
     var(--card-edge),
-    1px 1px 0 var(--color-ink);
+    1px 1px 0 var(--hard-shadow);
 }
 
 .btn-go:disabled,
@@ -578,9 +579,9 @@ textarea {
   cursor: not-allowed;
   transform: none;
   opacity: 1;
-  border-color: #161513;
-  background: #e4dccb;
-  color: #615b52;
+  border-color: #3d3933;
+  background: #2a2824;
+  color: #6e6860;
   box-shadow: none;
 }
 
@@ -602,7 +603,7 @@ textarea {
 .exit-note {
   margin-top: auto;
   padding-top: 2.4rem;
-  color: #8a8378;
+  color: rgb(158 150 137 / 72%);
   font-family: var(--font-mono);
   font-size: 0.68rem;
   letter-spacing: 0.14em;
@@ -638,7 +639,7 @@ textarea {
 .field textarea,
 .field select {
   width: 100%;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 4px;
   background-color: var(--paper-pressed);
   background-image: var(--texture-grain), var(--texture-fiber);
@@ -651,9 +652,15 @@ textarea {
   letter-spacing: 0;
   text-transform: none;
   box-shadow:
-    2px 2px 0 var(--color-ink),
-    inset 0 2px 5px rgb(22 21 19 / 9%),
-    inset 0 0 0 1px rgb(22 21 19 / 5%);
+    2px 2px 0 var(--hard-shadow),
+    inset 0 3px 8px rgb(0 0 0 / 42%),
+    inset 0 1px 0 rgb(255 248 236 / 4%);
+}
+
+.ink-input::placeholder,
+.field input::placeholder,
+.field textarea::placeholder {
+  color: rgb(158 150 137 / 72%);
 }
 
 .field textarea {
@@ -693,9 +700,9 @@ textarea {
   flex: none;
   place-content: center;
   margin: 0;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   background: var(--color-card);
-  box-shadow: 2px 2px 0 var(--color-ink);
+  box-shadow: 2px 2px 0 var(--hard-shadow);
   cursor: pointer;
   appearance: none;
 }
@@ -731,33 +738,33 @@ textarea {
 
 .ui input[type='range']::-webkit-slider-runnable-track {
   height: 4px;
-  background: var(--color-ink);
+  background: var(--color-line);
 }
 
 .ui input[type='range']::-webkit-slider-thumb {
   width: 16px;
   height: 22px;
   margin-top: -9px;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 2px;
   background: var(--color-signal);
-  box-shadow: 2px 2px 0 var(--color-ink);
+  box-shadow: 2px 2px 0 var(--hard-shadow);
   appearance: none;
 }
 
 .ui input[type='range']::-moz-range-track {
   height: 4px;
   border: 0;
-  background: var(--color-ink);
+  background: var(--color-line);
 }
 
 .ui input[type='range']::-moz-range-thumb {
   width: 16px;
   height: 22px;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 2px;
   background: var(--color-signal);
-  box-shadow: 2px 2px 0 var(--color-ink);
+  box-shadow: 2px 2px 0 var(--hard-shadow);
 }
 
 .check {
@@ -772,7 +779,7 @@ textarea {
 }
 
 .dropzone {
-  border: 1.5px dashed var(--color-ink);
+  border: 1.5px dashed var(--color-line);
   background-color: var(--paper-stock);
   background-image: var(--card-shine), var(--texture-grain);
   background-size:
@@ -795,7 +802,7 @@ textarea {
 }
 
 .inset {
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   background-color: var(--paper-stock);
   background-image: var(--card-shine), var(--texture-grain);
   background-size:
@@ -804,7 +811,7 @@ textarea {
   padding: 0.85rem 0.95rem;
   box-shadow:
     var(--card-edge),
-    2px 2px 0 var(--color-ink);
+    2px 2px 0 var(--hard-shadow);
 }
 
 .inset p {
@@ -819,7 +826,7 @@ textarea {
   display: block;
   max-height: 14rem;
   width: 100%;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   object-fit: contain;
   background: #111;
 }
@@ -827,7 +834,7 @@ textarea {
 .qr {
   width: 8.25rem;
   height: 8.25rem;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   background: #fff;
   padding: 0.3rem;
 }
@@ -886,7 +893,7 @@ textarea {
 .viewfinder {
   position: relative;
   overflow: hidden;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   background: #161513;
 }
 
@@ -942,7 +949,7 @@ textarea {
 }
 
 .gesture {
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   background-color: var(--paper-stock);
   background-image: var(--card-shine), var(--texture-grain);
   background-size:
@@ -951,7 +958,7 @@ textarea {
   padding: 0.7rem 0.75rem 0.75rem;
   box-shadow:
     var(--card-edge),
-    2px 2px 0 var(--color-ink);
+    2px 2px 0 var(--hard-shadow);
 }
 
 .gesture.is-hot {
@@ -1004,8 +1011,8 @@ textarea {
 
 .meter i {
   height: 0.48rem;
-  border: 1px solid var(--color-ink);
-  background: #e6dfd2;
+  border: 1px solid var(--color-line);
+  background: #2e2b27;
 }
 
 .meter i.on {
@@ -1023,7 +1030,7 @@ textarea {
 
 .console {
   min-height: 100vh;
-  background-color: #e6dfd2;
+  background-color: #131210;
   background-image: var(--texture-grain), var(--texture-fiber);
   background-size: 220px 220px, 12px 12px;
 }
@@ -1032,7 +1039,7 @@ textarea {
   width: min(30rem, 100%);
   min-height: 100vh;
   padding: 1.15rem 1rem 2rem;
-  border-inline: 1.5px solid var(--color-ink);
+  border-inline: 1.5px solid var(--color-line);
   background-color: var(--color-paper);
   background-image: var(--texture-grain), var(--texture-fiber);
   background-size: 220px 220px, 12px 12px;
@@ -1044,8 +1051,8 @@ textarea {
   justify-content: space-between;
   gap: 1rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1.5px solid var(--color-ink);
-  box-shadow: 0 1px 0 rgb(255 253 248 / 58%);
+  border-bottom: 1.5px solid var(--color-line);
+  box-shadow: 0 1px 0 rgb(255 248 236 / 7%);
 }
 
 .console-kicker {
@@ -1076,9 +1083,9 @@ textarea {
 .led-readout .led {
   width: 0.55rem;
   height: 0.55rem;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   border-radius: 50%;
-  background: #c9c0b0;
+  background: #4a453e;
 }
 
 .led-readout.is-on .led {
@@ -1127,14 +1134,14 @@ textarea {
   margin-inline: auto;
   gap: 0.15rem;
   padding: 0.25rem;
-  border: 1.5px solid var(--color-ink);
+  border: 1.5px solid var(--color-line);
   background-color: var(--paper-stock);
   background-image: var(--card-shine), var(--texture-grain), var(--texture-riso);
   background-size:
     100% 100%,
     160px 160px,
     7px 7px;
-  box-shadow: var(--card-edge), 3px 3px 0 var(--color-ink);
+  box-shadow: var(--card-edge), 3px 3px 0 var(--hard-shadow);
 }
 
 .escbar button {

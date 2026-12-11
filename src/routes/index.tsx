@@ -14,7 +14,7 @@ const stamps: Record<(typeof prankCategories)[number], string> = {
   Teams: 'var(--color-cobalt)',
   Skärm: 'var(--color-ochre)',
   Rummet: 'var(--color-forest)',
-  Fjärrstyrning: 'var(--color-ink)',
+  Fjärrstyrning: '#8a8580',
 }
 
 function Home() {
