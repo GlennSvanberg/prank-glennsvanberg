@@ -14,7 +14,7 @@ export const Route = createRootRoute({
         content:
           'Ofarliga kontorsprank som körs helt i webbläsaren. Ingenting laddas upp.',
       },
-      { name: 'theme-color', content: '#191816' },
+      { name: 'theme-color', content: '#161513' },
     ],
     links: [
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
