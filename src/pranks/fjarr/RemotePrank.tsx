@@ -2,13 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { publishCommand } from '../../remote/bus'
-import {
-  callActions,
-  ljudboardActions,
-  sabotageActions,
-  typistActions,
-  windowActions,
-} from '../../remote/catalog'
+import { ljudboardActions, windowActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { NotifyButton, PipButton } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
@@ -90,42 +84,6 @@ export function LjudboardPrank() {
       fullscreen={false}
       reset={false}
       setup={<NotifyButton />}
-    />
-  )
-}
-
-export function SabotagePrank() {
-  return (
-    <ControlledPrank
-      id="skarmsabotage"
-      name="Skärmsabotage"
-      actions={sabotageActions}
-      fullscreen
-      reset
-    />
-  )
-}
-
-export function TypistPrank() {
-  return (
-    <ControlledPrank
-      id="spokskrivare"
-      name="Spökskrivare"
-      actions={typistActions}
-      fullscreen
-      reset
-    />
-  )
-}
-
-export function CallPrank() {
-  return (
-    <ControlledPrank
-      id="samtal"
-      name="Falskt Teams-samtal"
-      actions={callActions}
-      fullscreen
-      reset
     />
   )
 }
