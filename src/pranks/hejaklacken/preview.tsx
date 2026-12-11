@@ -21,37 +21,23 @@ export function HejaCamera({
 }) {
   return (
     <>
-      <div className="relative overflow-hidden rounded-2xl bg-black">
-        <video
-          ref={videoRef}
-          muted
-          playsInline
-          className="aspect-video w-full -scale-x-100 object-cover"
-        />
+      <div className="viewfinder">
+        <video ref={videoRef} muted playsInline />
         {cameraLive ? (
-          <div className="absolute bottom-3 left-3 flex gap-2">
+          <div className="finder-leds">
             <Signal on={pose} label="Kropp" />
             <Signal on={face} label="Ansikte" />
           </div>
         ) : (
-          <button
-            type="button"
-            className="absolute inset-0 grid place-items-center text-sm font-medium text-paper"
-            onClick={onOpenCamera}
-          >
-            <span className="rounded-full bg-paper px-4 py-2 text-ink">
+          <button type="button" className="finder-open" onClick={onOpenCamera}>
+            <span className="key-inline">
               {opening ? 'Öppnar kameran…' : 'Öppna kameran'}
             </span>
           </button>
         )}
       </div>
       {notes.map((note) => (
-        <p
-          key={note.text}
-          className={
-            note.tone === 'bad' ? 'text-sm text-coral' : 'text-sm text-muted'
-          }
-        >
+        <p key={note.text} className={note.tone === 'bad' ? 'bad' : 'note'}>
           {note.text}
         </p>
       ))}
@@ -86,65 +72,54 @@ export function HejaGestures({
 }) {
   return (
     <>
-      <ul className="grid gap-2">
+      <ul className="stack">
         {triggers.map((trigger) => {
           const level = levels[trigger.id] ?? 0
           const hot = level >= 0.999
+          const lit = Math.round(level * 12)
           return (
-            <li
-              key={trigger.id}
-              className={
-                hot
-                  ? 'rounded-2xl border border-amber bg-amber/10 px-3 py-2.5'
-                  : 'rounded-2xl border border-line px-3 py-2.5'
-              }
-            >
-              <div className="flex items-start gap-3">
+            <li key={trigger.id} className={hot ? 'gesture is-hot' : 'gesture'}>
+              <div className="gesture-row">
                 <input
                   type="checkbox"
-                  className="mt-1"
                   checked={enabled[trigger.id] ?? false}
                   aria-label={trigger.label}
                   onChange={(event) =>
                     onToggle(trigger.id, event.target.checked)
                   }
                 />
-                <span
-                  className={hot ? 'mt-0.5 text-amber' : 'mt-0.5 text-muted'}
-                >
+                <span className="gesture-icon">
                   <GestureIcon name={trigger.icon} />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-medium">
+                <div className="gesture-copy">
+                  <div className="gesture-top">
+                    <span className="gesture-name">
                       {trigger.label}
-                      {hot ? (
-                        <span className="ml-2 text-xs font-semibold text-amber">
-                          Nu
-                        </span>
-                      ) : null}
+                      {hot ? <span className="now">Nu</span> : null}
                     </span>
                     <button
                       type="button"
-                      className="shrink-0 rounded-full bg-paper px-3 py-1 text-xs font-medium text-ink"
+                      className="key-inline"
                       onClick={() => onPreviewSound(trigger)}
                     >
                       Lyssna
                     </button>
                   </div>
-                  <p className="text-xs text-muted">{trigger.hint}</p>
+                  <p className="hint">{trigger.hint}</p>
                   <div
-                    className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/40"
+                    className="meter"
                     role="meter"
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={Math.round(level * 100)}
                     aria-label={trigger.label}
                   >
-                    <div
-                      className="h-full rounded-full bg-amber"
-                      style={{ width: `${Math.round(level * 100)}%` }}
-                    />
+                    {Array.from({ length: 12 }, (_, index) => (
+                      <i
+                        key={index}
+                        className={index < lit ? 'on' : undefined}
+                      />
+                    ))}
                   </div>
                 </div>
               </div>
@@ -152,7 +127,7 @@ export function HejaGestures({
           )
         })}
       </ul>
-      <label className="grid gap-1 text-sm">
+      <label className="field">
         <span>Känslighet {sensitivity.toFixed(1)}</span>
         <input
           type="range"
@@ -163,7 +138,7 @@ export function HejaGestures({
           onChange={(event) => onSensitivity(Number(event.target.value))}
         />
       </label>
-      <label className="grid gap-1 text-sm">
+      <label className="field">
         <span>Volym {Math.round(volume * 100)}</span>
         <input
           type="range"
@@ -174,7 +149,7 @@ export function HejaGestures({
           onChange={(event) => onVolume(Number(event.target.value))}
         />
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="check">
         <input
           type="checkbox"
           checked={testSound}
@@ -188,13 +163,8 @@ export function HejaGestures({
 
 function Signal({ on, label }: { on: boolean; label: string }) {
   return (
-    <span
-      className={
-        on
-          ? 'rounded-full bg-amber px-2.5 py-1 text-xs font-semibold text-ink'
-          : 'rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white/70'
-      }
-    >
+    <span className={on ? 'led-tag is-on' : 'led-tag'}>
+      <i className="led" aria-hidden="true" />
       {label}
     </span>
   )
@@ -203,7 +173,7 @@ function Signal({ on, label }: { on: boolean; label: string }) {
 function GestureIcon({ name }: { name: TriggerIcon }) {
   const props = {
     viewBox: '0 0 24 24',
-    className: 'h-5 w-5',
+    className: 'h-5 w-5 gesture-svg',
     fill: 'none',
     stroke: 'currentColor',
     strokeWidth: 1.8,

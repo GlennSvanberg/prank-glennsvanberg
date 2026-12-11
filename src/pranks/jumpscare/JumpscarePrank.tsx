@@ -79,7 +79,7 @@ export function JumpscarePrank() {
                 <img
                   src={image}
                   alt="Förhandsvisning"
-                  className="max-h-56 w-full rounded-2xl object-contain"
+                  className="preview-shot"
                 />
               ) : null}
               <RemoteOffer
@@ -101,7 +101,7 @@ export function JumpscarePrank() {
             })
           }}
         >
-          <label className="grid gap-2 text-sm">
+          <label className="field">
             Egen bild, valfri
             <input
               key={formKey}
@@ -113,8 +113,8 @@ export function JumpscarePrank() {
               }}
             />
           </label>
-          <label className="grid gap-2 text-sm">
-            Volym
+          <label className="field">
+            Volym {Math.round(volume * 100)}
             <input
               type="range"
               min={0}

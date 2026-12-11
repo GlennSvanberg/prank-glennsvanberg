@@ -84,23 +84,23 @@ export function UpdatePrank() {
             })
           }}
         >
-          <div className="flex gap-2">
+          <div className="segs">
             <button
               type="button"
-              className="rounded-full bg-ink px-3 py-1"
+              className={lang === 'sv' ? 'seg is-on' : 'seg'}
               onClick={() => setLang('sv')}
             >
               Svenska
             </button>
             <button
               type="button"
-              className="rounded-full bg-ink px-3 py-1"
+              className={lang === 'en' ? 'seg is-on' : 'seg'}
               onClick={() => setLang('en')}
             >
               English
             </button>
           </div>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="check">
             <input
               type="checkbox"
               checked={allowBsod}

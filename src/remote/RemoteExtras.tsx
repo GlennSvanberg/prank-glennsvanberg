@@ -18,7 +18,7 @@ export function NotifyButton() {
     <button
       type="button"
       disabled={granted}
-      className="w-fit rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink disabled:opacity-60"
+      className="key-inline"
       onClick={() => {
         if (typeof Notification === 'undefined') return
         void Notification.requestPermission().then((permission) => {
@@ -36,7 +36,7 @@ export function PipButton() {
     <button
       type="button"
       data-testid="open-pip"
-      className="w-fit rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink"
+      className="key-inline"
       onClick={() => {
         void openPipWindow()
       }}

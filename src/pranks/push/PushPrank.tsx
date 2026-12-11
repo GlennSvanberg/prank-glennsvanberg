@@ -21,11 +21,7 @@ export function PushPrank() {
       }}
       aside={
         qr ? (
-          <img
-            src={qr}
-            alt="QR-kod till fjärrkontrollen"
-            className="w-56 rounded-xl"
-          />
+          <img src={qr} alt="QR-kod till fjärrkontrollen" className="qr" />
         ) : null
       }
       onStart={() => {
@@ -46,7 +42,7 @@ export function PushPrank() {
         )
       }}
     >
-      {error ? <p className="text-sm text-coral">{error}</p> : null}
+      {error ? <p className="bad">{error}</p> : null}
     </SetupFrame>
   )
 }

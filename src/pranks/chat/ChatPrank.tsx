@@ -108,8 +108,12 @@ export function ChatPrank() {
   const first = scripts[0]
   const [scriptId, setScriptId] = useState(first.id)
   const [sender, setSender] = useState(DEFAULT_SENDER)
-  const [draft, setDraft] = useState(first.messages.map((line) => line.text).join('\n'))
-  const [historyDraft, setHistoryDraft] = useState(formatHistory(first.history ?? []))
+  const [draft, setDraft] = useState(
+    first.messages.map((line) => line.text).join('\n'),
+  )
+  const [historyDraft, setHistoryDraft] = useState(
+    formatHistory(first.history ?? []),
+  )
   const [run, setRun] = useState(0)
   const selected = scripts.find((script) => script.id === scriptId) ?? first
   const name = sender.trim() || DEFAULT_SENDER
@@ -151,20 +155,19 @@ export function ChatPrank() {
           }
           onStart={session.present}
         >
-          <label className="grid gap-2 text-sm">
+          <label className="field">
             Avsändare
             <input
               value={sender}
-              className="rounded-xl border border-line bg-ink px-3 py-2"
               onChange={(event) => setSender(event.target.value)}
             />
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="segs">
             {scripts.map((script) => (
               <button
                 key={script.id}
                 type="button"
-                className={`rounded-full px-3 py-1 text-sm ${scriptId === script.id ? 'bg-amber text-ink' : 'bg-ink'}`}
+                className={scriptId === script.id ? 'seg is-on' : 'seg'}
                 onClick={() => {
                   setScriptId(script.id)
                   setDraft(script.messages.map((line) => line.text).join('\n'))
@@ -175,21 +178,19 @@ export function ChatPrank() {
               </button>
             ))}
           </div>
-          <label className="grid gap-2 text-sm">
+          <label className="field">
             Tidigare konversation
             <textarea
               value={historyDraft}
               rows={6}
-              className="rounded-xl border border-line bg-ink px-3 py-2"
               onChange={(event) => setHistoryDraft(event.target.value)}
             />
           </label>
-          <label className="grid gap-2 text-sm">
+          <label className="field">
             Nya meddelanden
             <textarea
               value={draft}
               rows={8}
-              className="rounded-xl border border-line bg-ink px-3 py-2"
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>

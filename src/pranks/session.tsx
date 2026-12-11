@@ -132,53 +132,43 @@ export function SetupFrame({
   children: ReactNode
 }) {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-8 sm:px-10">
-      <a href="/" className="text-sm text-muted hover:text-paper">
-        ← Alla prank
-      </a>
-      <h1 className="mt-8 text-4xl font-semibold tracking-tight sm:text-5xl">
-        {title}
-      </h1>
-      <div
-        className={`mt-8 grid flex-1 items-start gap-8 ${children ? 'lg:grid-cols-12' : ''}`}
-      >
-        {children ? (
-          <div className="grid content-start gap-5 lg:col-span-7">
-            {children}
-          </div>
-        ) : null}
-        <aside
-          className={`grid content-start gap-4 self-start rounded-3xl border border-line bg-ink-2 p-5 sm:p-6 lg:sticky lg:top-8 ${children ? 'lg:col-span-5' : 'w-full max-w-lg'}`}
-        >
-          {aside}
-          <button
-            type="button"
-            data-testid="start-prank"
-            disabled={!canStart}
-            onClick={() => {
-              if (!canStart) return
-              onStart()
-            }}
-            className="rounded-2xl bg-amber px-6 py-4 text-lg font-semibold text-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {startLabel}
-          </button>
-          <button
-            type="button"
-            data-testid="reset-setup"
-            onClick={onReset}
-            className="rounded-2xl border border-line px-6 py-3 text-sm font-medium text-paper hover:border-paper/40"
-          >
-            Återställ
-          </button>
-          {!canStart && disabledReason ? (
-            <p className="text-sm text-coral">{disabledReason}</p>
-          ) : null}
-        </aside>
+    <main className="ui setup">
+      <div className="setup-wrap">
+        <a href="/" className="back">
+          ← Prank
+        </a>
+        <h1>{title}</h1>
+        <div className={`setup-grid ${children ? 'has-controls' : ''}`}>
+          {children ? <div className="controls">{children}</div> : null}
+          <aside className="dock">
+            {aside}
+            <button
+              type="button"
+              data-testid="start-prank"
+              disabled={!canStart}
+              onClick={() => {
+                if (!canStart) return
+                onStart()
+              }}
+              className="btn-go"
+            >
+              {startLabel}
+            </button>
+            <button
+              type="button"
+              data-testid="reset-setup"
+              onClick={onReset}
+              className="btn-reset"
+            >
+              Återställ
+            </button>
+            {!canStart && disabledReason ? (
+              <p className="bad">{disabledReason}</p>
+            ) : null}
+          </aside>
+        </div>
+        <p className="exit-note">{SECRET_EXIT_LABEL}</p>
       </div>
-      <p className="pt-10 text-center text-[11px] tracking-wide text-muted/70">
-        {SECRET_EXIT_LABEL}
-      </p>
     </main>
   )
 }
@@ -200,46 +190,25 @@ export function PrankChrome({
 }) {
   if (fullscreen) return null
   return (
-    <div className="fixed inset-x-0 bottom-3 z-50 flex justify-center px-3">
-      <div className="flex flex-wrap items-center justify-center gap-2 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white/90 backdrop-blur-sm">
-        {showRefull ? (
-          <button
-            type="button"
-            onClick={onRefull}
-            className="rounded-full px-2 py-1 hover:bg-white/10"
-          >
-            Klicka för fullskärm
-          </button>
-        ) : null}
-        {onPip ? (
-          <button
-            type="button"
-            data-testid="open-pip"
-            onClick={onPip}
-            className="rounded-full px-2 py-1 hover:bg-white/10"
-          >
-            Öppna flytande fönster
-          </button>
-        ) : null}
-        {onReset ? (
-          <button
-            type="button"
-            data-testid="reset-live"
-            onClick={onReset}
-            className="rounded-full px-2 py-1 hover:bg-white/10"
-          >
-            Återställ
-          </button>
-        ) : null}
-        <button
-          type="button"
-          data-testid="exit-prank"
-          onClick={onExit}
-          className="rounded-full px-2 py-1 hover:bg-white/10"
-        >
-          Avsluta prank
+    <div className="escbar">
+      {showRefull ? (
+        <button type="button" onClick={onRefull}>
+          Klicka för fullskärm
         </button>
-      </div>
+      ) : null}
+      {onPip ? (
+        <button type="button" data-testid="open-pip" onClick={onPip}>
+          Öppna flytande fönster
+        </button>
+      ) : null}
+      {onReset ? (
+        <button type="button" data-testid="reset-live" onClick={onReset}>
+          Återställ
+        </button>
+      ) : null}
+      <button type="button" data-testid="exit-prank" onClick={onExit}>
+        Avsluta prank
+      </button>
     </div>
   )
 }
@@ -293,7 +262,7 @@ export function ScreenSetup({
 }) {
   if (screens.role !== 'primary') return null
   return (
-    <div className="rounded-2xl border border-line px-4 py-3 text-sm">
+    <div className="inset">
       <p data-testid="screen-count">
         {screenSummary({
           supported: screens.supported,
@@ -305,7 +274,7 @@ export function ScreenSetup({
         type="button"
         data-testid="open-screen-2"
         onClick={() => screens.openFallback(path, extra)}
-        className="mt-3 rounded-full bg-paper px-4 py-2 text-sm font-medium text-ink"
+        className="key-inline inset-action"
       >
         Öppna på skärm 2
       </button>

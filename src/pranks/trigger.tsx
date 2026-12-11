@@ -261,14 +261,14 @@ export function TriggerFields({
   ]
 
   return (
-    <fieldset className="grid gap-3 text-sm">
-      <legend className="font-medium">Utlösare</legend>
-      <div className="flex flex-wrap gap-2">
+    <fieldset>
+      <legend>Utlösare</legend>
+      <div className="segs">
         {options.map((option) => (
           <button
             key={option.id}
             type="button"
-            className={`rounded-full px-3 py-1 ${value.mode === option.id ? 'bg-amber text-ink' : 'bg-ink'}`}
+            className={value.mode === option.id ? 'seg is-on' : 'seg'}
             onClick={() => onChange({ ...value, mode: option.id })}
           >
             {option.label}
@@ -276,8 +276,8 @@ export function TriggerFields({
         ))}
       </div>
       {value.mode === 'return' && returnTimer ? (
-        <label className="grid gap-2">
-          Minuter
+        <label className="field">
+          Minuter {value.idleMinutes}
           <input
             type="range"
             min={1}
@@ -287,7 +287,6 @@ export function TriggerFields({
               onChange({ ...value, idleMinutes: Number(event.target.value) })
             }
           />
-          <span>{value.idleMinutes}</span>
         </label>
       ) : null}
     </fieldset>
