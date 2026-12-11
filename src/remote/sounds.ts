@@ -1,4 +1,6 @@
-import { getAudioContext } from '../pranks/audio'
+import { getAudioContext, keepAudioAlive } from '../pranks/audio'
+
+export { keepAudioAlive }
 
 /**
  * Every clip here is synthesized in this file. Nothing is sampled from
@@ -23,22 +25,6 @@ export const soundboard = [
 ] as const
 
 export type SoundId = (typeof soundboard)[number]['id']
-
-let keeper: OscillatorNode | null = null
-
-/** A near-silent tone so Chrome keeps the unlocked audio graph alive in a background tab. */
-export function keepAudioAlive() {
-  const ctx = getAudioContext()
-  if (keeper) return
-  const osc = ctx.createOscillator()
-  const gain = ctx.createGain()
-  osc.frequency.value = 18
-  gain.gain.value = 0.0008
-  osc.connect(gain)
-  gain.connect(ctx.destination)
-  osc.start()
-  keeper = osc
-}
 
 function env(ctx: AudioContext, start: number, peak: number, seconds: number) {
   const gain = ctx.createGain()
@@ -108,7 +94,10 @@ function burp() {
   filter.connect(gain)
   gain.connect(ctx.destination)
   src.start(now)
-  tone(ctx, now, 160, 0.4, 0.15, 'triangle').frequency.linearRampToValueAtTime(90, now + 0.4)
+  tone(ctx, now, 160, 0.4, 0.15, 'triangle').frequency.linearRampToValueAtTime(
+    90,
+    now + 0.4,
+  )
 }
 
 function yawn() {
@@ -174,7 +163,9 @@ function nej() {
   utter.lang = 'sv-SE'
   utter.rate = 0.9
   utter.pitch = 1.3
-  const voice = speechSynthesis.getVoices().find((item) => item.lang.startsWith('sv'))
+  const voice = speechSynthesis
+    .getVoices()
+    .find((item) => item.lang.startsWith('sv'))
   if (voice) utter.voice = voice
   speechSynthesis.speak(utter)
 }

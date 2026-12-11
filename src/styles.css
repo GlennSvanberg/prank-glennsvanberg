@@ -72,6 +72,7 @@ body:not(.prank-live)::after {
 
 body.prank-live {
   overflow: hidden;
+  overscroll-behavior: none;
   background: #000;
   background-image: none;
   color: #fff;
@@ -2136,31 +2137,38 @@ textarea {
 }
 
 .jumpscare {
-  position: relative;
-  min-height: 100vh;
+  position: fixed;
+  z-index: 1;
+  inset: 0;
   overflow: hidden;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   background: #000;
+  touch-action: manipulation;
 }
 
-.jumpscare-still {
-  width: 100vw;
-  height: 100vh;
+.jumpscare-still,
+.jumpscare-hit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   background: #000;
 }
 
 .jumpscare-hit {
-  width: 100vw;
-  height: 100vh;
-  object-fit: cover;
   animation:
     jumpscare-in 0.16s ease-out both,
     jumpscare-shake 0.07s linear 0.16s 10;
 }
 
 .jumpscare-calm {
+  position: absolute;
+  inset: 0;
   display: grid;
-  min-height: 100vh;
   place-items: center;
   background: #fffdf8;
 }
