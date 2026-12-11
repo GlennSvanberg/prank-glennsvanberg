@@ -10,37 +10,36 @@ export function RemoteOffer(props: {
   locked?: boolean
 }) {
   return (
-    <div className="grid gap-4">
+    <div className="remote-offer">
       {props.locked ? null : (
-        <label className="flex items-center justify-between gap-3 text-sm font-medium">
+        <label className="offer-row">
           Fjärrkontroll
           <input
             type="checkbox"
             checked={props.enabled}
             data-testid="remote-toggle"
-            className="h-5 w-5 accent-amber"
             onChange={(event) => props.onEnabled?.(event.target.checked)}
           />
         </label>
       )}
       {props.enabled ? (
-        <div className="flex items-center gap-4">
+        <div className="offer-code">
           {props.qr ? (
             <img
               src={props.qr}
               alt="QR-kod till fjärrkontrollen"
-              className="h-32 w-32 rounded-xl bg-white p-1.5"
+              className="qr"
             />
           ) : null}
           <div>
-            <p
-              className="font-mono text-3xl tracking-[0.28em]"
-              data-testid="remote-code"
-            >
+            <p className="code" data-testid="remote-code">
               {props.code}
             </p>
             {props.status === 'connected' ? (
-              <p className="mt-2 text-sm text-amber">Ansluten</p>
+              <p className="status-live">
+                <i className="led" aria-hidden="true" />
+                Ansluten
+              </p>
             ) : null}
           </div>
         </div>

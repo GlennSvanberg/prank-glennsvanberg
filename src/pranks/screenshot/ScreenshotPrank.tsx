@@ -138,7 +138,7 @@ export function ScreenshotPrank() {
                 <img
                   src={image.src}
                   alt="Förhandsvisning"
-                  className="max-h-56 w-full rounded-2xl object-contain"
+                  className="preview-shot"
                 />
               ) : null}
               <RemoteOffer
@@ -172,7 +172,7 @@ export function ScreenshotPrank() {
               const dropped = event.dataTransfer.files.item(0)
               if (dropped) setFile(dropped)
             }}
-            className={`rounded-2xl border border-dashed px-4 py-8 text-center ${dragging ? 'border-amber' : 'border-line'}`}
+            className={dragging ? 'dropzone is-hot' : 'dropzone'}
           >
             <p>Ctrl+V eller släpp en bild.</p>
             <input
@@ -186,12 +186,12 @@ export function ScreenshotPrank() {
               }}
             />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="segs">
             {EFFECTS.map((effect) => (
               <button
                 key={effect.id}
                 type="button"
-                className={`rounded-full px-3 py-1 text-sm ${choice === effect.id ? 'bg-amber text-ink' : 'bg-ink'}`}
+                className={choice === effect.id ? 'seg is-on' : 'seg'}
                 onClick={() => setChoice(effect.id)}
               >
                 {effect.name}
@@ -199,11 +199,19 @@ export function ScreenshotPrank() {
             ))}
           </div>
           {choice === 'random' ? (
-            <div className="flex gap-2 text-sm">
-              <button type="button" onClick={() => setRandomMode('each')}>
+            <div className="segs">
+              <button
+                type="button"
+                className={randomMode === 'each' ? 'seg is-on' : 'seg'}
+                onClick={() => setRandomMode('each')}
+              >
                 Varje klick
               </button>
-              <button type="button" onClick={() => setRandomMode('escalate')}>
+              <button
+                type="button"
+                className={randomMode === 'escalate' ? 'seg is-on' : 'seg'}
+                onClick={() => setRandomMode('escalate')}
+              >
                 Trappa
               </button>
             </div>

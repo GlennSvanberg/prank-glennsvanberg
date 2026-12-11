@@ -117,76 +117,83 @@ function RemotePage() {
   const actions = hello?.actions ?? []
 
   return (
-    <main className="min-h-screen bg-[#0e0e10] px-4 py-6 text-white">
-      <h1 className="text-3xl font-semibold tracking-tight">
-        {hello?.name ?? 'Väntar'}
-      </h1>
-      <p className="mt-2 text-sm text-white/70" data-testid="remote-status">
-        {connected ? 'Ansluten' : 'Frånkopplad'}
-      </p>
-      {actions.length > 0 ? (
-        <div className="mt-6 grid gap-3">
-          {groupActions(actions).map((group, index) =>
-            group.kind === 'buttons' ? (
-              <div key={index} className="grid grid-cols-2 gap-2">
-                {group.items.map((action) => (
-                  <div
-                    key={action.id}
-                    className={
-                      group.items.length === 1 ? 'col-span-2' : undefined
-                    }
-                  >
-                    <ToolButton
-                      action={action}
-                      enabled={connected}
-                      onSend={() => send(action)}
-                    />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <ActionControl
-                key={group.item.id}
-                action={group.item}
-                enabled={connected}
-                text={texts[group.item.id] ?? ''}
-                title={titles}
-                onText={(value) =>
-                  setTexts((current) => ({
-                    ...current,
-                    [group.item.id]: value,
-                  }))
-                }
-                onTitle={setTitles}
-                onSend={() => send(group.item)}
-              />
-            ),
-          )}
+    <main className="ui console">
+      <div className="console-body">
+        <header className="console-head">
+          <div>
+            <p className="console-kicker">Fjärr</p>
+            <h1>{hello?.name ?? 'Väntar'}</h1>
+          </div>
+          <p
+            className={connected ? 'led-readout is-on' : 'led-readout is-wait'}
+            data-testid="remote-status"
+          >
+            <i className="led" aria-hidden="true" />
+            {connected ? 'Ansluten' : 'Frånkopplad'}
+          </p>
+        </header>
+        {actions.length > 0 ? (
+          <div className="console-keys">
+            {groupActions(actions).map((group, index) =>
+              group.kind === 'buttons' ? (
+                <div key={index} className="pair">
+                  {group.items.map((action) => (
+                    <div
+                      key={action.id}
+                      className={group.items.length === 1 ? 'solo' : undefined}
+                    >
+                      <ToolButton
+                        action={action}
+                        enabled={connected}
+                        onSend={() => send(action)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <ActionControl
+                  key={group.item.id}
+                  action={group.item}
+                  enabled={connected}
+                  text={texts[group.item.id] ?? ''}
+                  title={titles}
+                  onText={(value) =>
+                    setTexts((current) => ({
+                      ...current,
+                      [group.item.id]: value,
+                    }))
+                  }
+                  onTitle={setTitles}
+                  onSend={() => send(group.item)}
+                />
+              ),
+            )}
+          </div>
+        ) : null}
+        <div className="console-keys">
+          <ToolButton
+            action={exitAction}
+            enabled={connected}
+            tone="quiet"
+            onSend={() => send(exitAction)}
+          />
         </div>
-      ) : null}
-      <div className="mt-8">
-        <ToolButton
-          action={exitAction}
-          enabled={connected}
-          tone="quiet"
-          onSend={() => send(exitAction)}
-        />
+        {skins ? (
+          <div className="console-keys" data-testid="pip-skins">
+            {['idle', 'teams', 'sticky', 'update', 'fly', 'eyes'].map(
+              (skinId) => (
+                <iframe
+                  key={skinId}
+                  title={skinId}
+                  className="w-full bg-white"
+                  style={{ height: skinId === 'idle' ? 48 : 160 }}
+                  srcDoc={skinMarkup(skinId, 'Kan du komma förbi?')}
+                />
+              ),
+            )}
+          </div>
+        ) : null}
       </div>
-      {skins ? (
-        <div className="mt-8 grid gap-4" data-testid="pip-skins">
-          {['idle', 'teams', 'sticky', 'update', 'fly', 'eyes'].map(
-            (skinId) => (
-              <iframe
-                key={skinId}
-                title={skinId}
-                className="w-full rounded-xl bg-white"
-                style={{ height: skinId === 'idle' ? 48 : 160 }}
-                srcDoc={skinMarkup(skinId, 'Kan du komma förbi?')}
-              />
-            ),
-          )}
-        </div>
-      ) : null}
     </main>
   )
 }
@@ -225,7 +232,7 @@ function ActionControl(props: {
           aria-label="Rubrik"
           placeholder="Rubrik"
           disabled={!props.enabled}
-          className="min-h-12 rounded-xl border border-white/15 bg-white/5 px-4 text-base"
+          className="ink-input"
           onChange={(event) => props.onTitle(event.target.value)}
         />
       ) : null}
@@ -250,15 +257,12 @@ function ToolButton(props: {
     props.action.input === 'toggle'
       ? `${props.action.label}: ${props.action.value ? 'på' : 'av'}`
       : props.action.label
-  const tone =
-    props.tone === 'quiet'
-      ? 'border border-white/20 bg-transparent text-white'
-      : 'bg-white text-black'
+  const tone = props.tone === 'quiet' ? 'key key-quiet' : 'key'
   return (
     <button
       type="button"
       disabled={!props.enabled}
-      className={`min-h-14 w-full rounded-2xl px-4 text-lg font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${tone}`}
+      className={`${tone} w-full`}
       onClick={props.onSend}
     >
       {label}
@@ -279,7 +283,7 @@ function TextTool(props: {
         value={props.text}
         placeholder={props.action.label}
         disabled={!props.enabled}
-        className="min-h-12 rounded-xl border border-white/15 bg-white/5 px-4 text-base"
+        className="ink-input"
         onChange={(event) => props.onText(event.target.value)}
       />
       <ToolButton
