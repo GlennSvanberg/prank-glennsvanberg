@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 
-import { publishCommand } from '../../remote/bus'
 import { ljudboardActions, windowActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { PipButton } from '../../remote/RemoteExtras'
 import { RemoteOffer } from '../../remote/RemoteOffer'
-import { openPipWindow } from '../../remote/pip'
 import { useRemoteHost } from '../../remote/useRemote'
 import type { RemoteAction } from '../../remote/types'
-import { PrankChrome, SetupFrame, usePrankSession } from '../session'
+import { SetupFrame, usePrankSession } from '../session'
 
 const desk =
   'radial-gradient(1200px 700px at 18% 8%, #3d5d8a, #1a2744 52%, #101820)'
@@ -19,8 +17,6 @@ function ControlledPrank(props: {
   name: string
   actions: RemoteAction[]
   fullscreen: boolean
-  reset: boolean
-  pip?: boolean
   setup?: ReactNode
 }) {
   const session = usePrankSession()
@@ -57,20 +53,6 @@ function ControlledPrank(props: {
       ) : (
         <main className="min-h-screen" style={{ background: desk }} />
       )}
-      {session.phase === 'live' ? (
-        <PrankChrome
-          fullscreen={props.fullscreen ? session.fullscreen : false}
-          showRefull={props.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={
-            props.reset
-              ? () => publishCommand({ type: 'command', id: 'reset' })
-              : undefined
-          }
-          onPip={props.pip ? () => void openPipWindow() : undefined}
-        />
-      ) : null}
     </>
   )
 }
@@ -82,7 +64,6 @@ export function LjudboardPrank() {
       name="Ljudboard"
       actions={ljudboardActions}
       fullscreen={false}
-      reset={false}
     />
   )
 }
@@ -94,8 +75,6 @@ export function WindowPrank() {
       name="Flytande fönster"
       actions={windowActions}
       fullscreen
-      reset
-      pip
       setup={<PipButton />}
     />
   )

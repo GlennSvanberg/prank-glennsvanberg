@@ -38,7 +38,7 @@ On Vercel, keep the detected **TanStack Start** preset (`vercel.json` sets `"fra
 ## Add a prank
 
 1. Add `src/pranks/<id>/` with the setup form and the live scene.
-2. Use `usePrankSession`, `SetupFrame`, and `PrankChrome` from `src/pranks/session.tsx`. Call `session.start()` inside the Start click so fullscreen and audio stay on that gesture.
+2. Use `usePrankSession` and `SetupFrame` from `src/pranks/session.tsx`. Call `session.start()` inside the Start click so fullscreen and audio stay on that gesture. Once the prank is live, the page stays clean: no fullscreen, reset, or exit bar. **Ctrl + Shift + Backspace** (or back / a long press on a phone) still leaves.
 3. Mount `RemoteEffects`, `RemoteOffer`, and `RemoteExtras`, and call `useRemoteHost` with the actions from the registry. The offer is the QR code before Start. After Start the page only listens.
 4. Add `src/routes/mitt-prank.tsx` with `createFileRoute`.
 5. Register the prank in `src/pranks/registry.ts`, including its `remote` actions.
@@ -109,7 +109,7 @@ Fullscreen cannot start without a gesture, so Start always enters fullscreen and
 
 ## Sounds
 
-Sound effects are real recordings in `public/sounds/`, played from cached `AudioBuffer`s (`src/pranks/samples.ts`) so they overlap and stay in time. Sources and licenses are listed in `public/sounds/SOURCES.md`. They are not recordings from Windows or Teams. "Nej nej nej" on the soundboard, and Hejaklacken's spoken lines, still use speech synthesis. The jumpscare yell is primed on Start through both Web Audio and an audio element, then played at once or on the next tap if the context is blocked.
+Sound effects live in `public/sounds/` and play from cached `AudioBuffer`s (`src/pranks/samples.ts`) so they overlap and stay in time. Sources and licenses are listed in `public/sounds/SOURCES.md`. They are not recordings from Windows or Teams. The Teams chat ping, `notify.mp3`, is an original warm two-note mallet from `scripts/make-notify.mjs`. "Nej nej nej" on the soundboard, and Hejaklacken's spoken lines, still use speech synthesis. The jumpscare yell is primed on Start through both Web Audio and an audio element, then played at once or on the next tap if the context is blocked.
 
 ## Pushnotis
 

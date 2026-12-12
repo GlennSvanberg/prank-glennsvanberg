@@ -7,7 +7,7 @@ import { RemoteOffer } from '../../remote/RemoteOffer'
 import { subscribeCommands } from '../../remote/bus'
 import { useRemoteHost } from '../../remote/useRemote'
 import { playNotify } from '../audio'
-import { PrankChrome, SetupFrame, usePrankSession } from '../session'
+import { SetupFrame, usePrankSession } from '../session'
 import { formatHistory, parseHistory } from './history'
 import { loadChatScripts } from './loadScripts'
 import { pickReply } from './replies'
@@ -114,7 +114,6 @@ export function ChatPrank() {
   const [historyDraft, setHistoryDraft] = useState(
     formatHistory(first.history ?? []),
   )
-  const [run, setRun] = useState(0)
   const selected = scripts.find((script) => script.id === scriptId) ?? first
   const name = sender.trim() || DEFAULT_SENDER
   const lines: ChatLine[] = draft.trim()
@@ -197,7 +196,6 @@ export function ChatPrank() {
         </SetupFrame>
       ) : (
         <ChatStage
-          key={run}
           sender={name}
           lines={lines}
           historyText={historyText}
@@ -229,14 +227,6 @@ export function ChatPrank() {
             Starta
           </button>
         </div>
-      ) : null}
-      {session.phase === 'live' ? (
-        <PrankChrome
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={() => setRun((value) => value + 1)}
-        />
       ) : null}
     </>
   )

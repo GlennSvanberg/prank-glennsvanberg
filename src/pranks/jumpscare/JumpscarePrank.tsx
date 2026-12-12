@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { publishCommand, subscribeCommands } from '../../remote/bus'
+import { subscribeCommands } from '../../remote/bus'
 import { jumpscareRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { RemoteOffer } from '../../remote/RemoteOffer'
@@ -8,12 +8,7 @@ import { useRemoteHost } from '../../remote/useRemote'
 import { bindWhenUnheard, playScreamNow, resetScreamPlayback } from '../audio'
 import { bindTouchExit, pulseScare } from '../device'
 import { useMultiScreen } from '../multiScreen'
-import {
-  PrankChrome,
-  ScreenSetup,
-  SetupFrame,
-  usePrankSession,
-} from '../session'
+import { ScreenSetup, SetupFrame, usePrankSession } from '../session'
 import {
   beginTrigger,
   DEFAULT_TRIGGER,
@@ -145,14 +140,6 @@ export function JumpscarePrank() {
           onExit={session.exit}
         />
       )}
-      {session.phase === 'live' ? (
-        <PrankChrome
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
-        />
-      ) : null}
     </>
   )
 }

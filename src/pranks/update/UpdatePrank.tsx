@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { publishCommand, subscribeCommands } from '../../remote/bus'
+import { subscribeCommands } from '../../remote/bus'
 import { updateRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { RemoteOffer } from '../../remote/RemoteOffer'
@@ -8,7 +8,6 @@ import { useRemoteHost } from '../../remote/useRemote'
 import { playBsod } from '../audio'
 import { useMultiScreen } from '../multiScreen'
 import {
-  PrankChrome,
   PrankReveal,
   ScreenSetup,
   SetupFrame,
@@ -143,14 +142,6 @@ export function UpdatePrank() {
           }
         />
       )}
-      {session.phase === 'live' ? (
-        <PrankChrome
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
-        />
-      ) : null}
     </>
   )
 }

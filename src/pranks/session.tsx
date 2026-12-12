@@ -134,76 +134,38 @@ export function SetupFrame({
         <h1>{title}</h1>
         <div className={`setup-grid ${children ? 'has-controls' : ''}`}>
           {children ? <div className="controls">{children}</div> : null}
-          <aside className="dock">
+          <aside className="dock-col">
+            <div className="dock">
+              <button
+                type="button"
+                data-testid="start-prank"
+                disabled={!canStart}
+                onClick={() => {
+                  if (!canStart) return
+                  onStart()
+                }}
+                className="btn-go"
+              >
+                {startLabel}
+              </button>
+              <button
+                type="button"
+                data-testid="reset-setup"
+                onClick={onReset}
+                className="btn-reset"
+              >
+                Återställ
+              </button>
+              {!canStart && disabledReason ? (
+                <p className="bad">{disabledReason}</p>
+              ) : null}
+            </div>
             {aside}
-            <button
-              type="button"
-              data-testid="start-prank"
-              disabled={!canStart}
-              onClick={() => {
-                if (!canStart) return
-                onStart()
-              }}
-              className="btn-go"
-            >
-              {startLabel}
-            </button>
-            <button
-              type="button"
-              data-testid="reset-setup"
-              onClick={onReset}
-              className="btn-reset"
-            >
-              Återställ
-            </button>
-            {!canStart && disabledReason ? (
-              <p className="bad">{disabledReason}</p>
-            ) : null}
           </aside>
         </div>
         <p className="exit-note">{SECRET_EXIT_LABEL}</p>
       </div>
     </main>
-  )
-}
-
-export function PrankChrome({
-  fullscreen,
-  onExit,
-  onRefull,
-  onReset,
-  onPip,
-  showRefull = true,
-}: {
-  fullscreen: boolean
-  onExit: () => void
-  onRefull: () => void
-  onReset?: () => void
-  onPip?: () => void
-  showRefull?: boolean
-}) {
-  if (fullscreen) return null
-  return (
-    <div className="escbar">
-      {showRefull ? (
-        <button type="button" onClick={onRefull}>
-          Klicka för fullskärm
-        </button>
-      ) : null}
-      {onPip ? (
-        <button type="button" data-testid="open-pip" onClick={onPip}>
-          Öppna flytande fönster
-        </button>
-      ) : null}
-      {onReset ? (
-        <button type="button" data-testid="reset-live" onClick={onReset}>
-          Återställ
-        </button>
-      ) : null}
-      <button type="button" data-testid="exit-prank" onClick={onExit}>
-        Avsluta prank
-      </button>
-    </div>
   )
 }
 
