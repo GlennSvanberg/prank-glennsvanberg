@@ -3,7 +3,12 @@ import { useEffect } from 'react'
 import { subscribeCommands } from './bus'
 import { nudgePip, resizePip, setPipSkin } from './pip'
 import { getPresence, setPresence } from './presence'
-import { keepAudioAlive, playSound, speakSwedish } from './sounds'
+import {
+  keepAudioAlive,
+  playSound,
+  preloadSoundboard,
+  speakSwedish,
+} from './sounds'
 
 /** Background audio and the always-on-top window. */
 export function RemoteEffects({ live }: { live: boolean }) {
@@ -22,6 +27,7 @@ export function RemoteEffects({ live }: { live: boolean }) {
   useEffect(() => {
     if (!live) return
     keepAudioAlive()
+    preloadSoundboard()
   }, [live])
 
   useEffect(() => {

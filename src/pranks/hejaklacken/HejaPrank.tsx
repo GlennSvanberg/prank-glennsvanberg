@@ -7,6 +7,7 @@ import { RemoteOffer } from '../../remote/RemoteOffer'
 import { speakSwedish } from '../../remote/sounds'
 import { useRemoteHost } from '../../remote/useRemote'
 import { getAudioContext, unlockAudio } from '../audio'
+import { playSample, preloadSample } from '../samples'
 import { PrankChrome, SetupFrame, usePrankSession } from '../session'
 import { HejaCamera, HejaGestures } from './preview'
 import { triggers } from './triggers'
@@ -300,7 +301,7 @@ export function HejaPrank() {
                 face={faceOn}
                 notes={notes}
                 onOpenCamera={() => {
-                  void unlockAudio()
+                  armHejaAudio()
                   void openCamera().catch(() => undefined)
                 }}
               />
@@ -314,7 +315,7 @@ export function HejaPrank() {
             </>
           }
           onStart={() => {
-            void unlockAudio()
+            armHejaAudio()
             void openCamera()
               .then(() => setLive(true))
               .catch(() => undefined)
@@ -334,7 +335,7 @@ export function HejaPrank() {
             onVolume={setVolume}
             onTestSound={setTestSound}
             onPreviewSound={(trigger) => {
-              void unlockAudio()
+              armHejaAudio()
               playTrigger(trigger.sounds, trigger.speech, volumeRef.current)
             }}
           />
@@ -462,12 +463,14 @@ function bindAudio(
   }
 }
 
+function armHejaAudio() {
+  void unlockAudio()
+  for (const name of new Set(triggers.flatMap((trigger) => trigger.sounds)))
+    void preloadSample(`/sounds/hejaklacken/${name}.mp3`)
+}
+
 function playClip(name: string, volume: number) {
-  const audio = new Audio(`/sounds/hejaklacken/${name}.wav`)
-  audio.volume = volume
-  void audio.play().catch((error: unknown) => {
-    console.error(error)
-  })
+  playSample(`/sounds/hejaklacken/${name}.mp3`, volume)
 }
 
 function playTrigger(

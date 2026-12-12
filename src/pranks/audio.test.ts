@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { bindWhenUnheard, planScream, unlockContext } from './audio.ts'
 
-test('a running audio context keeps the synthesized scream', () => {
+test('a running audio context plays the decoded scream', () => {
   assert.equal(planScream('running'), 'graph')
 })
 
