@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { publishCommand, subscribeCommands } from '../../remote/bus'
+import { subscribeCommands } from '../../remote/bus'
 import { updateRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { RemoteOffer } from '../../remote/RemoteOffer'
@@ -8,7 +8,6 @@ import { useRemoteHost } from '../../remote/useRemote'
 import { playBsod } from '../audio'
 import { useMultiScreen } from '../multiScreen'
 import {
-  PrankChrome,
   PrankReveal,
   ScreenSetup,
   SetupFrame,
@@ -46,7 +45,6 @@ export function UpdatePrank() {
   const [allowBsod, setAllowBsod] = useState(true)
   const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
   const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
-  const [covered, setCovered] = useState(false)
 
   if (screens.role === 'pending') return null
 
@@ -63,7 +61,6 @@ export function UpdatePrank() {
             setLang('sv')
             setAllowBsod(true)
             setTrigger(DEFAULT_TRIGGER)
-            setCovered(false)
             remote.setEnabled(false)
           }}
           aside={
@@ -76,9 +73,7 @@ export function UpdatePrank() {
             />
           }
           onStart={() => {
-            const next = beginTrigger(trigger)
-            setWatch(next)
-            setCovered(next.mode !== 'now')
+            setWatch(beginTrigger(trigger))
             session.start()
             void screens.launch('/uppdatering', {
               lang,
@@ -140,7 +135,6 @@ export function UpdatePrank() {
           }
           screens={screens}
           onExit={session.exit}
-          onCover={setCovered}
           watch={
             screens.role === 'secondary'
               ? secondaryWatch(screens.params.get('trigger'))
@@ -148,14 +142,6 @@ export function UpdatePrank() {
           }
         />
       )}
-      {session.phase === 'live' && !covered ? (
-        <PrankChrome
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
-        />
-      ) : null}
     </>
   )
 }
@@ -165,7 +151,6 @@ function UpdateStage(props: {
   allowBsod: boolean
   screens: ReturnType<typeof useMultiScreen>
   onExit: () => void
-  onCover?: (covered: boolean) => void
   watch: TriggerWatch
 }) {
   const [percent, setPercent] = useState(12)
@@ -173,10 +158,6 @@ function UpdateStage(props: {
   const [bsod, setBsod] = useState(false)
   const [owner, setOwner] = useState(props.screens.role !== 'secondary')
   const holding = useHolding(props.watch, props.screens)
-
-  useEffect(() => {
-    if (!holding) props.onCover?.(false)
-  }, [holding, props.onCover])
 
   useEffect(() => {
     if (!owner || bsod || holding) return

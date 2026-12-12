@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { publishCommand, subscribeCommands } from '../../remote/bus'
+import { subscribeCommands } from '../../remote/bus'
 import { jumpscareRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { RemoteOffer } from '../../remote/RemoteOffer'
@@ -8,12 +8,7 @@ import { useRemoteHost } from '../../remote/useRemote'
 import { bindWhenUnheard, playScreamNow, resetScreamPlayback } from '../audio'
 import { bindTouchExit, pulseScare } from '../device'
 import { useMultiScreen } from '../multiScreen'
-import {
-  PrankChrome,
-  ScreenSetup,
-  SetupFrame,
-  usePrankSession,
-} from '../session'
+import { ScreenSetup, SetupFrame, usePrankSession } from '../session'
 import {
   beginTrigger,
   DEFAULT_TRIGGER,
@@ -38,7 +33,6 @@ export function JumpscarePrank() {
   const [volume, setVolume] = useState(0.8)
   const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
   const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
-  const [covered, setCovered] = useState(false)
 
   useEffect(() => {
     if (!file) return
@@ -72,7 +66,6 @@ export function JumpscarePrank() {
             setImage(null)
             setVolume(0.8)
             setTrigger(DEFAULT_TRIGGER)
-            setCovered(false)
             remote.setEnabled(false)
             setFormKey((value) => value + 1)
           }}
@@ -95,9 +88,7 @@ export function JumpscarePrank() {
             </>
           }
           onStart={() => {
-            const next = beginTrigger(trigger)
-            setWatch(next)
-            setCovered(next.mode !== 'now')
+            setWatch(beginTrigger(trigger))
             session.start()
             void screens.launch('/jumpscare', {
               trigger: trigger.mode,
@@ -147,17 +138,8 @@ export function JumpscarePrank() {
           watch={liveWatch}
           screens={screens}
           onExit={session.exit}
-          onCover={setCovered}
         />
       )}
-      {session.phase === 'live' && !covered ? (
-        <PrankChrome
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
-        />
-      ) : null}
     </>
   )
 }
@@ -168,7 +150,6 @@ function JumpscareStage(props: {
   watch: TriggerWatch
   screens: ReturnType<typeof useMultiScreen>
   onExit: () => void
-  onCover?: (covered: boolean) => void
 }) {
   const stageRef = useRef<HTMLElement>(null)
   const volumeRef = useRef(props.volume)
@@ -183,10 +164,6 @@ function JumpscareStage(props: {
     buzz()
   })
   const [phase, setPhase] = useState<'wait' | 'scare' | 'calm'>('wait')
-
-  useEffect(() => {
-    if (!holding) props.onCover?.(false)
-  }, [holding, props.onCover])
   const [replay, setReplay] = useState(0)
   const [shared, setShared] = useState<string | null>(props.image)
 
