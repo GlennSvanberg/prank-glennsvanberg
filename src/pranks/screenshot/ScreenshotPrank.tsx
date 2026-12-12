@@ -73,6 +73,7 @@ export function ScreenshotPrank() {
   const [dragging, setDragging] = useState(false)
   const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
   const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
+  const [covered, setCovered] = useState(false)
 
   useEffect(() => {
     if (session.phase !== 'setup') return
@@ -129,6 +130,7 @@ export function ScreenshotPrank() {
             setChoice('melt')
             setRandomMode('each')
             setTrigger(DEFAULT_TRIGGER)
+            setCovered(false)
             remote.setEnabled(false)
             setFormKey((value) => value + 1)
           }}
@@ -151,7 +153,9 @@ export function ScreenshotPrank() {
             </>
           }
           onStart={() => {
-            setWatch(armWatch(trigger))
+            const next = armWatch(trigger)
+            setWatch(next)
+            setCovered(next.mode !== 'now')
             session.start()
             void screens.launch('/skarmdump', {
               effect: choice,
@@ -238,9 +242,10 @@ export function ScreenshotPrank() {
           randomMode={randomMode}
           screens={screens}
           watch={watch}
+          onCover={setCovered}
         />
       )}
-      {session.phase === 'live' ? (
+      {session.phase === 'live' && !covered ? (
         <PrankChrome
           fullscreen={session.fullscreen}
           onExit={session.exit}
@@ -259,6 +264,7 @@ function ScreenshotStage(props: {
   screens: ReturnType<typeof useMultiScreen>
   secondary?: boolean
   watch: TriggerWatch
+  onCover?: (covered: boolean) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sourceRef = useRef<HTMLCanvasElement | null>(null)
@@ -269,6 +275,10 @@ function ScreenshotStage(props: {
   const [src, setSrc] = useState<HTMLImageElement | null>(props.image)
   const holding = useHolding(props.watch, props.screens)
   const auto = useRef(props.watch.mode !== 'now')
+
+  useEffect(() => {
+    if (!holding) props.onCover?.(false)
+  }, [holding, props.onCover])
 
   useEffect(() => setSrc(props.image), [props.image])
 

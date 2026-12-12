@@ -97,11 +97,11 @@ The phone can also append a history line with **Lägg i historiken**, using the 
 Skärmdump, Uppdatering (including the blue screen), and Jumpscare share **Utlösare** in setup.
 
 - **Direkt** keeps the old timing. Skärmdump still waits for the next click or key. Uppdatering and Jumpscare start as soon as the page is fullscreen.
-- **När han låser upp datorn** asks for the Idle Detection API inside the Start click. The page is already fullscreen, showing the screenshot or black. When `screenState` goes from locked to unlocked it waits about two seconds, then the effect starts. Setup says: start, press Win+L, leave.
-- **När han kommer tillbaka** on Skärmdump shows the screenshot at once. After about 1.8 seconds, the same pause Teams uses, the first real mouse move, key, or touch runs the effect. Jitter under a few pixels is ignored, and Ctrl+Shift+Backspace still only exits. Uppdatering and Jumpscare keep the idle timer: `userState` from idle to active, threshold 1–10 minutes. If that API is missing or permission is denied, the fallback is no mouse or key on the page for that many minutes, then the first movement.
+- **När han låser upp datorn** asks for the Idle Detection API inside the Start click. The page goes fullscreen and waits. Focus, the fullscreen change, and opening the other screens do not count, including a locked/unlocked flicker in the first few seconds. The effect starts only after a lock that is still held once that window has passed, then an unlock (about two seconds later on the desktop API). On a phone, hiding the page and showing it again is the same lock. A tap on Start does not fire it.
+- **När han kommer tillbaka** on Skärmdump shows the screenshot at once. After about 1.8 seconds, the same pause Teams uses, the first real mouse move, key, or touch runs the effect. Jitter under a few pixels is ignored, and Ctrl+Shift+Backspace still only exits. Uppdatering and Jumpscare use the minute slider (1–10, default 1). The page itself counts the quiet time, so a missing or silent IdleDetector cannot leave Jumpscare on a black screen. After that many minutes with no real mouse move, key, or tap, the next one starts the effect. Locking the phone still counts as being away.
 - **Från fjärrkontrollen** waits for **Utlös nu** or **Jumpscare nu**.
 
-Fullscreen cannot start without a gesture, so Start always enters fullscreen and the page waits there. Setup shows whether IdleDetector exists and whether permission is already granted or denied.
+Fullscreen cannot start without a gesture, so Start always enters fullscreen and the page waits there. The exit bar stays hidden until a delayed trigger actually fires.
 
 ## Several screens
 

@@ -46,6 +46,7 @@ export function UpdatePrank() {
   const [allowBsod, setAllowBsod] = useState(true)
   const [trigger, setTrigger] = useState<TriggerChoice>(DEFAULT_TRIGGER)
   const [watch, setWatch] = useState<TriggerWatch>({ mode: 'now' })
+  const [covered, setCovered] = useState(false)
 
   if (screens.role === 'pending') return null
 
@@ -62,6 +63,7 @@ export function UpdatePrank() {
             setLang('sv')
             setAllowBsod(true)
             setTrigger(DEFAULT_TRIGGER)
+            setCovered(false)
             remote.setEnabled(false)
           }}
           aside={
@@ -74,7 +76,9 @@ export function UpdatePrank() {
             />
           }
           onStart={() => {
-            setWatch(beginTrigger(trigger))
+            const next = beginTrigger(trigger)
+            setWatch(next)
+            setCovered(next.mode !== 'now')
             session.start()
             void screens.launch('/uppdatering', {
               lang,
@@ -136,6 +140,7 @@ export function UpdatePrank() {
           }
           screens={screens}
           onExit={session.exit}
+          onCover={setCovered}
           watch={
             screens.role === 'secondary'
               ? secondaryWatch(screens.params.get('trigger'))
@@ -143,7 +148,7 @@ export function UpdatePrank() {
           }
         />
       )}
-      {session.phase === 'live' ? (
+      {session.phase === 'live' && !covered ? (
         <PrankChrome
           fullscreen={session.fullscreen}
           onExit={session.exit}
@@ -160,6 +165,7 @@ function UpdateStage(props: {
   allowBsod: boolean
   screens: ReturnType<typeof useMultiScreen>
   onExit: () => void
+  onCover?: (covered: boolean) => void
   watch: TriggerWatch
 }) {
   const [percent, setPercent] = useState(12)
@@ -167,6 +173,10 @@ function UpdateStage(props: {
   const [bsod, setBsod] = useState(false)
   const [owner, setOwner] = useState(props.screens.role !== 'secondary')
   const holding = useHolding(props.watch, props.screens)
+
+  useEffect(() => {
+    if (!holding) props.onCover?.(false)
+  }, [holding, props.onCover])
 
   useEffect(() => {
     if (!owner || bsod || holding) return
@@ -200,6 +210,7 @@ function UpdateStage(props: {
   }, [props.screens])
 
   useEffect(() => {
+    if (holding) return
     const onKey = (event: KeyboardEvent) => {
       if (!props.allowBsod) return
       if (event.key === 'Escape') return
@@ -209,7 +220,7 @@ function UpdateStage(props: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [props.allowBsod, props.screens, percent, line])
+  }, [holding, props.allowBsod, props.screens, percent, line])
 
   useEffect(() => {
     if (!bsod) return

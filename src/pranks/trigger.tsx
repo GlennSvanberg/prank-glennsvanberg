@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { subscribeCommands } from '../remote/bus'
 import { unlockAudio } from './audio'
-import { startFallback, watchActivity, watchUnlock } from './holdWatch'
+import { bindDelayedTrigger, watchActivity } from './holdWatch'
 
 export type TriggerMode = 'now' | 'unlock' | 'return' | 'remote'
 
@@ -11,7 +11,7 @@ export type TriggerChoice = {
   idleMinutes: number
 }
 
-export const DEFAULT_TRIGGER: TriggerChoice = { mode: 'now', idleMinutes: 5 }
+export const DEFAULT_TRIGGER: TriggerChoice = { mode: 'now', idleMinutes: 1 }
 
 type IdleDetectorInstance = {
   screenState: 'locked' | 'unlocked'
@@ -55,6 +55,10 @@ export function beginTrigger(choice: TriggerChoice): TriggerWatch {
   if (choice.mode === 'now') return { mode: 'now' }
   if (choice.mode === 'remote') return { mode: 'remote' }
   const minutes = Math.min(10, Math.max(1, choice.idleMinutes))
+  // Return watches the page itself. IdleDetector permission can hang
+  // after fullscreen, and its userState often never notices the mouse.
+  if (choice.mode === 'return')
+    return { mode: 'return', detector: Promise.resolve(null), minutes }
   const Ctor = idleCtor()
   if (!Ctor)
     return { mode: choice.mode, detector: Promise.resolve(null), minutes }
@@ -92,7 +96,6 @@ function watchRelease(
     }
   }
   if (watch.mode === 'now') return () => undefined
-  let stop: () => void = () => undefined
   const unlisten = subscribeCommands((command) => {
     if (command.id === 'fire' || command.id === 'scare') release()
   })
@@ -104,54 +107,9 @@ function watchRelease(
       unlisten()
     }
   }
-  let cancelled = false
-  void watch.detector.then((detector) => {
-    if (cancelled) return
-    const stopPresence =
-      watch.mode === 'unlock'
-        ? watchUnlock(release, onGesture)
-        : () => undefined
-    if (!detector) {
-      stop =
-        watch.mode === 'unlock'
-          ? stopPresence
-          : startFallback(watch.minutes, release, onGesture)
-      return
-    }
-    let timer = 0
-    const state = {
-      locked: watch.mode === 'unlock' && detector.screenState === 'locked',
-      idle: watch.mode === 'return' && detector.userState === 'idle',
-    }
-    const onChange = () => {
-      if (watch.mode === 'unlock') {
-        if (detector.screenState === 'locked') {
-          state.locked = true
-          window.clearTimeout(timer)
-          return
-        }
-        if (state.locked) timer = window.setTimeout(release, 2000)
-        return
-      }
-      if (detector.userState === 'idle') {
-        state.idle = true
-        return
-      }
-      if (state.idle) release()
-    }
-    detector.addEventListener('change', onChange)
-    const stopDetector = () => {
-      detector.removeEventListener('change', onChange)
-      window.clearTimeout(timer)
-    }
-    stop = () => {
-      stopDetector()
-      stopPresence()
-    }
-  })
+  const stopDelayed = bindDelayedTrigger(watch, release, onGesture)
   return () => {
-    cancelled = true
-    stop()
+    stopDelayed()
     unlisten()
   }
 }
@@ -167,6 +125,8 @@ export function useHolding(
   releaseGestureRef.current = onRelease
   const [holding, setHolding] = useState(watch.mode !== 'now')
 
+  // post/subscribe stay stable when the screen list updates, so opening
+  // the other displays does not restart the idle clock.
   useEffect(() => {
     const current = watchRef.current
     if (current.mode === 'now') return
@@ -188,7 +148,7 @@ export function useHolding(
       stopWatch()
       stopChannel()
     }
-  }, [screens, watch.mode])
+  }, [screens.post, screens.subscribe, watch.mode])
 
   return holding
 }
