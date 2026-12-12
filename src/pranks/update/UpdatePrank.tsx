@@ -191,6 +191,7 @@ function UpdateStage(props: {
   }, [props.screens])
 
   useEffect(() => {
+    if (holding) return
     const onKey = (event: KeyboardEvent) => {
       if (!props.allowBsod) return
       if (event.key === 'Escape') return
@@ -200,7 +201,7 @@ function UpdateStage(props: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [props.allowBsod, props.screens, percent, line])
+  }, [holding, props.allowBsod, props.screens, percent, line])
 
   useEffect(() => {
     if (!bsod) return

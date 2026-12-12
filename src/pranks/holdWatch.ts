@@ -1,4 +1,7 @@
 const ARM_GRACE_MS = 1800
+/** Fullscreen, popups, and the IdleDetector permission UI settle in this window. */
+export const UNLOCK_ARM_MS = 2500
+const UNLOCK_DELAY_MS = 2000
 const RETURN_MOVE_PX = 8
 const HIDE_MS = 400
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta'])
@@ -22,10 +25,17 @@ export type HoldEnv = {
   target?: EventTarget
   document?: EventTarget & { visibilityState: string }
   now?: () => number
+  graceMs?: number
   setInterval?: (fn: () => void, ms: number) => number
   clearInterval?: (id: number) => void
   setTimeout?: (fn: () => void, ms: number) => number
   clearTimeout?: (id: number) => void
+}
+
+export type ScreenDetector = {
+  screenState: 'locked' | 'unlocked'
+  addEventListener: (type: 'change', listener: () => void) => void
+  removeEventListener: (type: 'change', listener: () => void) => void
 }
 
 function readPointer(event: Event): Point | null {
@@ -67,6 +77,13 @@ function readKey(event: Event): KeyInfo | null {
 
 function isExitChord(key: KeyInfo) {
   return key.ctrlKey && key.shiftKey && key.key === 'Backspace'
+}
+
+function movedEnough(point: Point, anchor: { x: number; y: number } | null) {
+  if (Math.hypot(point.movementX, point.movementY) >= RETURN_MOVE_PX)
+    return true
+  if (!anchor) return false
+  return Math.hypot(point.x - anchor.x, point.y - anchor.y) >= RETURN_MOVE_PX
 }
 
 function browserTarget(): EventTarget {
@@ -136,6 +153,7 @@ export function watchActivity(
 
   const detach = () => {
     target.removeEventListener('pointermove', onPointerMove)
+    target.removeEventListener('mousemove', onPointerMove)
     target.removeEventListener('pointerdown', onDown)
     target.removeEventListener('keydown', onKey)
     target.removeEventListener('touchstart', onDown)
@@ -144,6 +162,7 @@ export function watchActivity(
   }
 
   target.addEventListener('pointermove', onPointerMove)
+  target.addEventListener('mousemove', onPointerMove)
   target.addEventListener('pointerdown', onDown)
   target.addEventListener('keydown', onKey)
   target.addEventListener('touchstart', onDown)
@@ -181,10 +200,12 @@ export function startFallback(
   let tripped = false
   let hiding = false
   let hiddenAt = 0
+  let anchor: { x: number; y: number } | null = null
 
   const detach = () => {
     clearIntervalFn(timer)
-    target.removeEventListener('pointermove', mark)
+    target.removeEventListener('pointermove', onPointer)
+    target.removeEventListener('mousemove', onPointer)
     target.removeEventListener('pointerdown', mark)
     target.removeEventListener('keydown', onKey)
     target.removeEventListener('touchstart', mark)
@@ -203,6 +224,18 @@ export function startFallback(
       return
     }
     quietSince = now()
+  }
+
+  const onPointer = (event: Event) => {
+    if (tripped) return
+    const point = readPointer(event)
+    if (!point || point.pointerType === 'touch') return
+    if (!movedEnough(point, anchor)) {
+      if (!anchor) anchor = { x: point.x, y: point.y }
+      return
+    }
+    anchor = { x: point.x, y: point.y }
+    mark()
   }
 
   const onKey = (event: Event) => {
@@ -234,7 +267,8 @@ export function startFallback(
     if (!armed && now() - quietSince >= minutes * 60_000) armed = true
   }, 1000)
 
-  target.addEventListener('pointermove', mark)
+  target.addEventListener('pointermove', onPointer)
+  target.addEventListener('mousemove', onPointer)
   target.addEventListener('pointerdown', mark)
   target.addEventListener('keydown', onKey)
   target.addEventListener('touchstart', mark)
@@ -265,6 +299,8 @@ export function watchUnlock(
   const target = env?.target ?? browserTarget()
   const now = env?.now ?? (() => performance.now())
   const doc = env?.document ?? browserDocument()
+  const started = now()
+  const grace = env?.graceMs ?? UNLOCK_ARM_MS
   let away = false
   let awayAt = 0
   let tripped = false
@@ -297,7 +333,14 @@ export function watchUnlock(
   const onBack = () => {
     if (tripped || !away) return
     const hiddenFor = now() - awayAt
+    const endedAt = now()
     if (hiddenFor < HIDE_MS) {
+      away = false
+      return
+    }
+    // Start, fullscreen, and popup open can hide the page for a moment.
+    // A hide that is already over before arming finishes is not a lock.
+    if (endedAt - started < grace) {
       away = false
       return
     }
@@ -338,4 +381,123 @@ export function watchUnlock(
   target.addEventListener('touchstart', onTouch)
   target.addEventListener('keydown', onKey)
   return detach
+}
+
+function timeoutPair(env: HoldEnv | undefined) {
+  const setTimeoutFn =
+    env?.setTimeout ??
+    ((fn: () => void, ms: number) => window.setTimeout(fn, ms))
+  const clearTimeoutFn =
+    env?.clearTimeout ?? ((id: number) => window.clearTimeout(id))
+  return { setTimeoutFn, clearTimeoutFn }
+}
+
+/**
+ * Desktop lock. The reading at Start is ignored, and so is any
+ * locked → unlocked flicker while fullscreen and popups are opening.
+ * A lock that is still true once that window has passed, then an
+ * unlock, releases after a short delay.
+ */
+export function watchScreenLock(
+  detector: ScreenDetector,
+  release: () => void,
+  env?: HoldEnv,
+) {
+  const now = env?.now ?? (() => performance.now())
+  const { setTimeoutFn, clearTimeoutFn } = timeoutPair(env)
+  const started = now()
+  const grace = env?.graceMs ?? UNLOCK_ARM_MS
+  let sawLock = false
+  let lockedDuringGrace = false
+  let timer = 0
+  let tripped = false
+
+  const onChange = () => {
+    if (tripped) return
+    const next = detector.screenState
+    if (now() - started < grace) {
+      lockedDuringGrace = next === 'locked'
+      return
+    }
+    if (lockedDuringGrace) {
+      sawLock = true
+      lockedDuringGrace = false
+    }
+    if (next === 'locked') {
+      sawLock = true
+      clearTimeoutFn(timer)
+      timer = 0
+      return
+    }
+    if (!sawLock) return
+    sawLock = false
+    clearTimeoutFn(timer)
+    timer = setTimeoutFn(() => {
+      if (tripped) return
+      tripped = true
+      detach()
+      release()
+    }, UNLOCK_DELAY_MS)
+  }
+
+  const detach = () => {
+    detector.removeEventListener('change', onChange)
+    clearTimeoutFn(timer)
+  }
+
+  detector.addEventListener('change', onChange)
+  return detach
+}
+
+/**
+ * Delayed triggers for Uppdatering, Jumpscare, and Skärmdump.
+ * Unlock waits for a real lock. Return uses the local idle clock
+ * immediately, so a silent IdleDetector cannot leave the page black.
+ */
+export function bindDelayedTrigger(
+  watch: {
+    mode: 'unlock' | 'return'
+    detector: Promise<ScreenDetector | null>
+    minutes: number
+  },
+  release: () => void,
+  onGesture?: () => void,
+  env?: HoldEnv,
+) {
+  let cancelled = false
+  let stopDetector: () => void = () => undefined
+  let stopLocal: () => void = () => undefined
+  let tripped = false
+  const finish = () => {
+    if (tripped) return
+    tripped = true
+    stopLocal()
+    stopDetector()
+    release()
+  }
+  const finishFromDetector = () => {
+    try {
+      onGesture?.()
+    } catch {
+      /* audio must not block the picture */
+    }
+    finish()
+  }
+  stopLocal =
+    watch.mode === 'unlock'
+      ? watchUnlock(finish, onGesture, env)
+      : startFallback(watch.minutes, finish, onGesture, env)
+
+  if (watch.mode === 'unlock') {
+    void watch.detector.then((detector) => {
+      if (cancelled || tripped || !detector) return
+      stopDetector = watchScreenLock(detector, finishFromDetector, env)
+    })
+  }
+
+  return () => {
+    cancelled = true
+    stopLocal()
+    stopDetector()
+  }
 }
