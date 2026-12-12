@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { publishCommand, subscribeCommands } from '../../remote/bus'
+import { subscribeCommands } from '../../remote/bus'
 import { stangRemoteActions } from '../../remote/catalog'
 import { RemoteEffects } from '../../remote/effects'
 import { RemoteOffer } from '../../remote/RemoteOffer'
 import { useRemoteHost } from '../../remote/useRemote'
 import { useMultiScreen } from '../multiScreen'
-import {
-  PrankChrome,
-  ScreenSetup,
-  SetupFrame,
-  usePrankSession,
-} from '../session'
+import { ScreenSetup, SetupFrame, usePrankSession } from '../session'
 
 type Spot = { x: number; y: number; screen: number; wobble: boolean }
 
@@ -56,14 +51,6 @@ export function StangPrank() {
       ) : (
         <StangStage screens={screens} />
       )}
-      {session.phase === 'live' ? (
-        <PrankChrome
-          fullscreen={session.fullscreen}
-          onExit={session.exit}
-          onRefull={session.enterFullscreen}
-          onReset={() => publishCommand({ type: 'command', id: 'reset' })}
-        />
-      ) : null}
     </>
   )
 }

@@ -8,7 +8,7 @@ import { speakSwedish } from '../../remote/sounds'
 import { useRemoteHost } from '../../remote/useRemote'
 import { getAudioContext, unlockAudio } from '../audio'
 import { playSample, preloadSample } from '../samples'
-import { PrankChrome, SetupFrame, usePrankSession } from '../session'
+import { SetupFrame, usePrankSession } from '../session'
 import { HejaCamera, HejaGestures } from './preview'
 import { triggers } from './triggers'
 import type { Sample, Trigger } from './triggers'
@@ -37,7 +37,12 @@ const defaultEnabled = () =>
   Object.fromEntries(triggers.map((trigger) => [trigger.id, trigger.defaultOn]))
 
 export function HejaPrank() {
-  const session = usePrankSession()
+  const streamRef = useRef<MediaStream | null>(null)
+  const session = usePrankSession({
+    beforeExit: () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop())
+    },
+  })
   const [enabled, setEnabled] =
     useState<Record<string, boolean>>(defaultEnabled)
   const [sensitivity, setSensitivity] = useState(1)
@@ -51,7 +56,6 @@ export function HejaPrank() {
   const [faceOn, setFaceOn] = useState(false)
   const [levels, setLevels] = useState<Record<string, number>>({})
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const streamRef = useRef<MediaStream | null>(null)
   const workerRef = useRef<Worker | null>(null)
   const enabledRef = useRef(enabled)
   const volumeRef = useRef(volume)
@@ -342,17 +346,6 @@ export function HejaPrank() {
         </SetupFrame>
       </div>
       {live ? <main className="min-h-screen bg-black" /> : null}
-      {live ? (
-        <PrankChrome
-          fullscreen={false}
-          showRefull={false}
-          onExit={() => {
-            streamRef.current?.getTracks().forEach((track) => track.stop())
-            session.exit()
-          }}
-          onRefull={session.enterFullscreen}
-        />
-      ) : null}
     </>
   )
 }

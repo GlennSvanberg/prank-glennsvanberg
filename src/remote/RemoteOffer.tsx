@@ -9,17 +9,30 @@ export function RemoteOffer(props: {
   /** Phone-driven pranks always show the code. No opt-in toggle. */
   locked?: boolean
 }) {
+  const toggle = props.locked ? null : (
+    <span className="switch">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={props.enabled}
+        data-testid="remote-toggle"
+        aria-checked={props.enabled}
+        onChange={(event) => props.onEnabled?.(event.target.checked)}
+      />
+      <span className="switch-face" aria-hidden="true" />
+    </span>
+  )
+
   return (
     <div className="remote-offer">
-      {props.locked ? null : (
+      {props.locked ? (
+        <div className="offer-row">
+          <span>Fjärrkontroll</span>
+        </div>
+      ) : (
         <label className="offer-row">
           Fjärrkontroll
-          <input
-            type="checkbox"
-            checked={props.enabled}
-            data-testid="remote-toggle"
-            onChange={(event) => props.onEnabled?.(event.target.checked)}
-          />
+          {toggle}
         </label>
       )}
       {props.enabled ? (

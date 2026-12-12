@@ -171,7 +171,7 @@ export function unlockAudio(): Promise<void> {
   return unlockContext(ctx)
 }
 
-/** Soft two-tap chat notification. Not a Microsoft recording. */
+/** Warm two-note Teams chat ping from public/sounds/notify.mp3. Not a Microsoft recording. */
 export function playNotify() {
   keepAudioAlive()
   playSample(clip.notify, 0.9)

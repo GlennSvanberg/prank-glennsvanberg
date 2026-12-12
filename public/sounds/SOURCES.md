@@ -1,15 +1,15 @@
 # Sound sources
 
-Every effect under `public/sounds/` is a trimmed, peak-normalized MP3 made from a CC0 or public-domain recording. None of them are taken from Windows, Teams, or other commercial products. Speech synthesis ("Nej nej nej", and Hejaklacken's spoken lines) is unchanged and is not a file.
+Every effect under `public/sounds/` is a trimmed, peak-normalized MP3. The recordings are CC0 or public domain. `notify.mp3` is original synthesis, not a recording. None of them are taken from Windows, Teams, or other commercial products. Speech synthesis ("Nej nej nej", and Hejaklacken's spoken lines) is unchanged and is not a file.
 
-Leading silence was trimmed. Peaks sit around −1 to −3 dBFS (−4.5 dBFS for the softer chat tap and the melt loop) with a limiter so nothing clips. Files are 44.1 kHz, 128–192 kbps.
+Leading silence was trimmed on the recordings. Peaks sit around −1 to −3 dBFS (−4.5 dBFS for the melt loop) with a limiter so nothing clips. Files are 44.1 kHz. Recordings are 128–192 kbps. `notify.mp3` is LAME V2 and peaks at about −1 dBFS.
 
 ## Effects
 
 | File          | What it is                            | Source                                                                                                                                                                                                               | License       |
 | ------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
 | `scream.mp3`  | Jumpscare yell with a short horn stab | [Demonic Woman Scream](<https://commons.wikimedia.org/wiki/File:Nick121087_-_Demonic_Woman_Scream_(cc0)_(freesound).mp3>) by Nick121087, mixed with [Car Horn](https://commons.wikimedia.org/wiki/File:Car_Horn.wav) | CC0           |
-| `notify.mp3`  | Two soft taps for the Teams chat      | [Bicycle bell](https://commons.wikimedia.org/wiki/File:Bicycle-bell-3.wav), second tap delayed                                                                                                                       | CC0           |
+| `notify.mp3`  | Warm two-note Teams chat ping         | Original synthesis, `scripts/make-notify.mjs`: A4 (440 Hz) then C#5 (554.37 Hz) at 0.155 s, soft wooden bar, about 0.56 s. No metallic partials.                                                                     | CC0           |
 | `crack.mp3`   | Glass crack                           | Layered hits from [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds)                                                                                                                                     | CC0           |
 | `shatter.mp3` | Glass shatter                         | Layered hits from [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds)                                                                                                                                     | CC0           |
 | `bsod.mp3`    | Falling fail sting on the blue screen | Reversed phrase of [Classic fanfare lick](https://opengameart.org/content/classic-fanfare-lick) by fvcalderan                                                                                                        | CC0           |
